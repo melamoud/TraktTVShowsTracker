@@ -92,6 +92,13 @@ class DetailViewModel(
         }
     }
 
+    fun skipRecommendation() {
+        viewModelScope.launch {
+            repo.skipRecommendation(mediaType, traktId)
+            reload()
+        }
+    }
+
     fun hideRecommendation() {
         viewModelScope.launch {
             repo.hideRecommendation(mediaType, traktId)

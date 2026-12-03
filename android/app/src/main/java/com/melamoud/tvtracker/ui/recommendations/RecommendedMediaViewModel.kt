@@ -299,6 +299,12 @@ class RecommendedMediaViewModel(
         }
     }
 
+    fun skipRecommendation(item: MediaItemDto) {
+        viewModelScope.launch {
+            repo.skipRecommendation(mediaType, item.traktId).onSuccess { reload() }
+        }
+    }
+
     fun hideRecommendation(item: MediaItemDto) {
         viewModelScope.launch {
             repo.hideRecommendation(mediaType, item.traktId).onSuccess { reload() }

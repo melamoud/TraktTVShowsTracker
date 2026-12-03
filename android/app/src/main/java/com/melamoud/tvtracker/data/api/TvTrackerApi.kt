@@ -327,6 +327,12 @@ interface TvTrackerApi {
         @Query("countries_set") countriesSet: Int? = null,
     ): RecommendedMediaResponse
 
+    @POST("/api/v1/recommendations/{mediaType}/{traktId}/skip")
+    suspend fun skipRecommendation(
+        @Path("mediaType") mediaType: String,
+        @Path("traktId") traktId: Int,
+    ): SimpleResponse
+
     @POST("/api/v1/recommendations/{mediaType}/{traktId}/hide")
     suspend fun hideRecommendation(
         @Path("mediaType") mediaType: String,

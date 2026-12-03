@@ -14,7 +14,8 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 
 ## Filters
 
-- **Hide wishlist** (default on)  
+- **Hide list titles** (default on) — Wishlist or any personal list
+- **Skip** — this title only, in this app. Similar shows can still appear. Not a list, and not Trakt “Not interested”  
 - **Hide watched** (default on)  
 - **On my services** — only titles available on services you marked in Preferences  
 - **Matches only** — purple preference matches  
@@ -30,6 +31,7 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 - **Found on** / **Found on…** — same local labels as My / Search  
 - **Set lists…** — Wishlist + personal Trakt lists (multi-select)  
 - **Rate…** / **Favorite** — same Trakt rating and favorites as on trakt.tv  
+- **Skip** — removes this show from Recommended here only
 - **Hide recommendation** — Trakt “Not interested”; drops it from future picks  
 
 See also Help → Recommended movies for the shared workflow (the list is cached for the admin Trakt read-cache TTL; watched/list tags come from the same local title state as My / Latest).

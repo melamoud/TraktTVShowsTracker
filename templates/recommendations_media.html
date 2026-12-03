@@ -56,11 +56,11 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
          href="?{{ qs(page_n=1, per=n) }}">{{ n }} / page</a>
     {% endfor %}
     {% if hide_wishlist %}
-      <span class="pill on" title="Hide titles already on your Wishlist">Hiding wishlist</span>
-      <a class="pill" href="?{{ qs(page_n=1, hwish_v=0) }}" title="Include titles already on your Wishlist">Show wishlist</a>
+      <span class="pill on" title="Hide titles already on your Wishlist or a personal list">Hiding list titles</span>
+      <a class="pill" href="?{{ qs(page_n=1, hwish_v=0) }}" title="Include titles already on your Wishlist or a personal list">Show list titles</a>
     {% else %}
-      <span class="pill on" title="Including titles already on your Wishlist">Showing wishlist</span>
-      <a class="pill" href="?{{ qs(page_n=1, hwish_v=1) }}" title="Hide titles already on your Wishlist">Hide wishlist</a>
+      <span class="pill on" title="Including titles already on your Wishlist or a personal list">Showing list titles</span>
+      <a class="pill" href="?{{ qs(page_n=1, hwish_v=1) }}" title="Hide titles already on your Wishlist or a personal list">Hide list titles</a>
     {% endif %}
     {% if hide_watched %}
       <span class="pill on" title="Hide titles you already marked watched">Hiding watched</span>
@@ -248,6 +248,13 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           {% endif %}
           {% set providers = row.providers %}
           {% include '_found_on_button.html' %}
+          <button class="btn btn-small" type="button"
+                  data-action="recommendation-skip"
+                  data-remove-on-hide="1"
+                  data-media-type="{{ media_type }}"
+                  data-trakt-id="{{ m.trakt_id }}"
+                  data-title="{{ m.title|e }}"
+                  title="Remove this title from Recommended only. Similar titles can still appear. Does not add a list or tell Trakt Not interested.">Skip</button>
           <button class="btn btn-small btn-danger" type="button"
                   data-action="recommendation-hide"
                   data-remove-on-hide="1"

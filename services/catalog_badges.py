@@ -219,7 +219,7 @@ def _trakt_id_from_rec_entry(entry: Any, media_type: str) -> int | None:
 
 
 def _count_recs(user: User, media_type: str) -> dict[str, int | str] | None:
-    """Recs pile: cached remaining after hide watched + lists (incl. wishlist)."""
+    """Recs pile: cached remaining after hide watched, any list, and skips."""
     from services.trakt_cache import load_recommendations_cache
 
     payload = load_recommendations_cache(user.id, media_type, None, allow_stale=True)
@@ -244,13 +244,16 @@ def _count_recs(user: User, media_type: str) -> dict[str, int | str] | None:
             CachedMedia.trakt_id.in_(ordered),
         ).all()
     }
+    from services.dismissed_titles import RECS_SKIPPED, dismissed_ids
+
     watched = _watched_ids(user.id, media_type, ordered)
     listed = _listed_ids(user.id, media_type, ordered)
     wishlisted = _watchlist_ids(user.id, media_type, ordered)
+    skipped = dismissed_ids(user.id, media_type, RECS_SKIPPED)
 
     remaining_media: list[CachedMedia | None] = []
     for tid in ordered:
-        if tid in watched or tid in listed or tid in wishlisted:
+        if tid in watched or tid in listed or tid in wishlisted or tid in skipped:
             continue
         media = media_by_id.get(tid)
         if title_hidden_by_prefs(media, user):

@@ -130,6 +130,7 @@ fun DetailScreen(
                             onWatch = viewModel::confirmWatch,
                             onFoundOn = viewModel::openFoundOn,
                             onHideRecommendation = viewModel::hideRecommendation,
+                            onSkip = viewModel::skipRecommendation,
                             onProgress = {
                                 if (item.mediaType == "show") onProgress(item.traktId)
                             },
@@ -333,6 +334,7 @@ private fun DetailActions(
     onWatch: () -> Unit,
     onFoundOn: () -> Unit,
     onHideRecommendation: () -> Unit,
+    onSkip: () -> Unit,
     onProgress: () -> Unit,
     onOpenUrl: (String) -> Unit,
 ) {
@@ -347,6 +349,7 @@ private fun DetailActions(
         ActionBtn(if (item.pinned) "Unpin" else "Pin", primary = item.pinned, onClick = onPin)
         ActionBtn(if (item.favorited) "Unfavorite" else "Favorite", onClick = onFavorite)
         ActionBtn(if (item.rating != null) "Rate ${item.rating}/10" else "Rate…", onClick = onRate)
+        ActionBtn("Skip", onClick = onSkip)
         ActionBtn("Hide recommendation", onClick = onHideRecommendation)
         imdbUrl?.let { url -> ActionBtn("IMDb") { onOpenUrl(url) } }
         item.trailerUrl?.takeIf { it.isNotBlank() }?.let { url -> ActionBtn("Trailer") { onOpenUrl(url) } }

@@ -6,6 +6,8 @@ from models import (
     CachedMedia,
     MediaProviderAvailability,
     StreamingService,
+    UserDismissedTitle,
+    UserListMembership,
     UserMediaState,
     UserPreference,
     UserStreamingService,
@@ -118,7 +120,7 @@ def test_recommendations_page_renders(app, client, user):
     # Default hide wishlist — second title should not appear
     assert 'Rec Movie Two' not in html
     assert 'drama' in html.lower()
-    assert 'Hiding wishlist' in html
+    assert 'Hiding list titles' in html
 
 
 def test_recommendations_hides_excluded_genre(app, client, user):
@@ -154,6 +156,73 @@ def test_recommendations_hides_excluded_genre(app, client, user):
     html = resp.get_data(as_text=True)
     assert 'Live Rec' in html
     assert 'Drawn Rec' not in html
+
+
+def test_recommendations_hide_personal_list_titles(app, client, user):
+    """A personal list drops the card the same way Wishlist does."""
+    login_client(client, app, user)
+    fake = [
+        {
+            'title': 'Listed Rec',
+            'year': 2024,
+            'overview': 'On a personal list only.',
+            'genres': ['drama'],
+            'ids': {'trakt': 9021, 'slug': 'listed-rec'},
+        },
+    ]
+    with app.app_context():
+        db.session.add(UserListMembership(
+            user_id=user, list_id='55', media_type='movie', trakt_id=9021,
+        ))
+        db.session.commit()
+
+    with patch('services.trakt_client.get_recommendations', return_value=fake), \
+         patch('services.trakt_client.get_personal_lists', return_value=[
+             {'id': '55', 'name': 'Favs'},
+         ]), \
+         patch('services.sync_jobs.enrich_media_list_for_display', return_value=[]), \
+         patch('services.sync_jobs.sync_providers_for_media', return_value=[]):
+        hidden = client.get('/recommendations/movies')
+        shown = client.get('/recommendations/movies?hide_wishlist=0')
+
+    assert hidden.status_code == 200
+    assert 'Listed Rec' not in hidden.get_data(as_text=True)
+    assert shown.status_code == 200
+    assert 'Listed Rec' in shown.get_data(as_text=True)
+
+
+def test_skip_recommendation_is_local_and_hides_the_card(app, client, user):
+    """Skip removes the title from Recommended and does not call Trakt."""
+    login_client(client, app, user)
+    fake = [
+        {
+            'title': 'Skip Me',
+            'year': 2024,
+            'overview': 'Not this one.',
+            'genres': ['drama'],
+            'ids': {'trakt': 9301, 'slug': 'skip-me'},
+        },
+    ]
+    with patch('services.trakt_client.hide_recommendation') as mock_hide, \
+         patch('services.trakt_client.get_recommendations', return_value=fake), \
+         patch('services.sync_jobs.enrich_media_list_for_display', return_value=[]), \
+         patch('services.sync_jobs.sync_providers_for_media', return_value=[]):
+        first = client.get('/recommendations/movies?hide_wishlist=0')
+        skipped = client.post('/api/recommendations/movie/9301/skip')
+        again = client.get('/recommendations/movies?hide_wishlist=0')
+
+    assert first.status_code == 200
+    assert 'Skip Me' in first.get_data(as_text=True)
+    assert 'data-action="recommendation-skip"' in first.get_data(as_text=True)
+    assert skipped.status_code == 200
+    assert skipped.get_json()['skipped'] is True
+    mock_hide.assert_not_called()
+    assert 'Skip Me' not in again.get_data(as_text=True)
+    with app.app_context():
+        row = UserDismissedTitle.query.filter_by(
+            user_id=user, media_type='movie', trakt_id=9301, reason='recs_skipped',
+        ).one()
+        assert row.trakt_id == 9301
 
 
 def test_recommendations_show_wishlist_when_toggled(app, client, user):

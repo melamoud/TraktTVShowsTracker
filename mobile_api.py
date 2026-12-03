@@ -1066,6 +1066,13 @@ def api_sync_catalog(media_type):
     return impl(media_type)
 
 
+@mobile_api_bp.route('/recommendations/<media_type>/<int:trakt_id>/skip', methods=['POST'])
+@login_required
+def api_skip_recommendation(media_type, trakt_id):
+    from routes.catalog_routes import api_skip_recommendation as impl
+    return impl(media_type, trakt_id)
+
+
 @mobile_api_bp.route('/recommendations/<media_type>/<int:trakt_id>/hide', methods=['POST'])
 @login_required
 def api_hide_recommendation(media_type, trakt_id):

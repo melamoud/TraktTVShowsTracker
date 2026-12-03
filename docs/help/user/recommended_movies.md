@@ -14,7 +14,7 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 
 ## Filters
 
-- **Hide wishlist** (default on) — drop titles already on your Trakt watchlist  
+- **Hide list titles** (default on) — drop titles already on your Wishlist or any personal list  
 - **Hide watched** (default on) — drop titles you’ve already watched  
 - **On my services** — keep only titles TMDB lists on a streaming service you marked in Preferences  
 - **Matches only** — purple genre/keyword preference matches only  
@@ -34,6 +34,7 @@ The recommendation list is cached locally for the admin **Trakt read cache** TTL
 - **Found on** / **Found on…** — same local labels as My / Search; **Search** in the picker opens that service for the title  
 - **Set lists…** — multi-select Wishlist + your Trakt personal lists (hide unused lists under Preferences)  
 - **Rate…** / **Favorite** — same Trakt rating and favorites as on trakt.tv  
+- **Skip** — removes this title from Recommended in this app only. Similar titles can still appear. It does not add a list and does not tell Trakt “Not interested”
 - **Hide recommendation** — same as Trakt.tv “Not interested”; removes it from future Trakt recommendations  
 
 Set services and genres under Preferences for the best experience.

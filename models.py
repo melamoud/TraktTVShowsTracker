@@ -341,6 +341,7 @@ class UserDismissedTitle(db.Model):
 
     reason='not_interested': hidden from Trakt recommendations (mirrors Trakt).
     reason='reviewed': was at/below the review marker when the user set it.
+    reason='recs_skipped': removed from this app's Recommended list only.
     """
 
     __tablename__ = 'user_dismissed_titles'

@@ -364,6 +364,10 @@ class CatalogRepository(private val api: TvTrackerApi) {
         api.syncCatalog(mediaType)
     }
 
+    suspend fun skipRecommendation(mediaType: String, traktId: Int) = runCatching {
+        api.skipRecommendation(mediaType, traktId)
+    }
+
     suspend fun hideRecommendation(mediaType: String, traktId: Int) = runCatching {
         api.hideRecommendation(mediaType, traktId)
     }

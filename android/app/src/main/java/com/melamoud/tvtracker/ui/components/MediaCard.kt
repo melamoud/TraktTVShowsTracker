@@ -67,6 +67,7 @@ fun MediaCard(
     onProgress: (() -> Unit)? = null,
     onReviewMarker: (() -> Unit)? = null,
     onHideRecommendation: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
     onImdb: (() -> Unit)? = null,
     onTrailer: (() -> Unit)? = null,
     onTrakt: (() -> Unit)? = null,
@@ -239,6 +240,13 @@ fun MediaCard(
                             contentPadding = PaddingValues(horizontal = 10.dp),
                             modifier = Modifier.height(32.dp),
                         ) { Text("Found on") }
+                    }
+                    if (onSkip != null) {
+                        OutlinedButton(
+                            onClick = onSkip,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) { Text("Skip") }
                     }
                     if (hideRecommendationInline && onHideRecommendation != null) {
                         OutlinedButton(

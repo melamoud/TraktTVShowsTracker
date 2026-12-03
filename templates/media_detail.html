@@ -103,6 +103,12 @@
       {% set rating = row.rating %}{% set favorited = row.favorited %}{% set trakt_id = m.trakt_id %}
       {% set btn_class = 'btn' %}
       {% include '_rate_favorite_actions.html' %}
+      <button class="btn" type="button"
+              data-action="recommendation-skip"
+              data-media-type="{{ media_type }}"
+              data-trakt-id="{{ m.trakt_id }}"
+              data-title="{{ m.title|e }}"
+              title="Remove this title from Recommended only. Similar titles can still appear. Does not add a list or tell Trakt Not interested.">Skip</button>
       <button class="btn btn-danger" type="button"
               data-action="recommendation-hide"
               data-media-type="{{ media_type }}"

@@ -1351,6 +1351,18 @@ document.addEventListener('click', async function (ev) {
       showPageLoading('Setting marker…');
       await apiPost('/api/review-marker/' + mediaType + '/' + traktId, {});
       requestReload();
+    } else if (action === 'recommendation-skip') {
+      showPageLoading('Skipping…');
+      await apiPost('/api/recommendations/' + mediaType + '/' + traktId + '/skip', {});
+      const row = btn.closest('.media-row');
+      if (row && btn.getAttribute('data-remove-on-hide') === '1') {
+        row.remove();
+      } else {
+        btn.disabled = true;
+        btn.textContent = 'Skipped';
+        btn.title = 'Removed from Recommended in this app';
+      }
+      hidePageLoading();
     } else if (action === 'recommendation-hide') {
       showPageLoading('Hiding…');
       await apiPost('/api/recommendations/' + mediaType + '/' + traktId + '/hide', {});

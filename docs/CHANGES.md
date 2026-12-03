@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-03 — Skip a recommendation, and any list hides it (1.0.37)
+
+- **Skip** removes that title from Recommended in this app. It is not a Trakt list and does not send “Not interested,” so similar titles can still appear
+- **Hide list titles** (the old Hide wishlist switch) now drops a title that is on your Wishlist or any personal list
+- Updated [Recommended movies](help/user/recommended_movies.md) and [Recommended shows](help/user/recommended_shows.md)
+
 ## 2026-12-03 — Favorite actors on cards (1.0.36)
 
 - Latest, Recommendations, Search, My movies/shows, Alerts, and the title page list favorite-actor names when that title’s saved cast includes one. The line sits under **Match**. Cards with none do not add a blank row

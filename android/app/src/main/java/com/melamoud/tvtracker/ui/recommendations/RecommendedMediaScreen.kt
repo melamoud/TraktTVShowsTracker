@@ -131,7 +131,7 @@ fun RecommendedMediaScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ToggleChip("Hide watched", state.hideWatched) { viewModel.setHideWatched(it) }
-                        ToggleChip("Hide wishlist", state.hideWishlist) { viewModel.setHideWishlist(it) }
+                        ToggleChip("Hide lists", state.hideWishlist) { viewModel.setHideWishlist(it) }
                         if (state.userServiceNames.isNotEmpty()) {
                             ToggleChip("On my services", state.onMyServices) { viewModel.setOnMyServices(it) }
                         }
@@ -199,6 +199,7 @@ fun RecommendedMediaScreen(
                             onFeedback = { viewModel.openFeedback(item) },
                             onFavorite = { viewModel.favorite(item) },
                             onHideRecommendation = { viewModel.hideRecommendation(item) },
+                            onSkip = { viewModel.skipRecommendation(item) },
                             onImdb = item.imdbId?.let { { uriHandler.openUri("https://www.imdb.com/title/$it/") } },
                             onTrailer = item.trailerUrl?.let { { uriHandler.openUri(it) } },
                             onTrakt = { uriHandler.openUri("https://trakt.tv/${mt}s/${item.slug ?: item.traktId}") },

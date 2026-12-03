@@ -797,7 +797,14 @@ def _recommendations_page_data(media_type: str) -> dict:
         if not title_hidden_by_prefs(r.get('media'), current_user)
     ]
     if hide_wishlist:
-        rows_all = [r for r in rows_all if not r['on_watchlist']]
+        rows_all = [r for r in rows_all if not _search_on_any_list(r)]
+    from services.dismissed_titles import RECS_SKIPPED, dismissed_ids
+    skipped = dismissed_ids(current_user.id, media_type, RECS_SKIPPED)
+    if skipped:
+        rows_all = [
+            r for r in rows_all
+            if int(r['media'].trakt_id) not in skipped
+        ]
     if hide_watched:
         rows_all = [r for r in rows_all if not r['watched']]
     if match_only:
@@ -1942,6 +1949,21 @@ def api_found_on(media_type, trakt_id):
         ))
     db.session.commit()
     return jsonify({'success': True, 'found_on': cleaned})
+
+
+@catalog_bp.route('/api/recommendations/<media_type>/<int:trakt_id>/skip', methods=['POST'])
+@login_required
+def api_skip_recommendation(media_type, trakt_id):
+    """Drop a title from this app's Recommended list without telling Trakt."""
+    if media_type not in ('movie', 'show'):
+        return jsonify({'success': False, 'message': 'Invalid media type'}), 400
+    from services.dismissed_titles import record_recs_skipped
+    from services.trakt_cache import drop_recommendation_from_cache
+    record_recs_skipped(current_user.id, media_type, trakt_id)
+    drop_recommendation_from_cache(current_user.id, media_type, trakt_id)
+    db.session.commit()
+    _invalidate_catalog_badges()
+    return jsonify({'success': True, 'skipped': True, 'trakt_id': int(trakt_id)})
 
 
 @catalog_bp.route('/api/recommendations/<media_type>/<int:trakt_id>/hide', methods=['POST'])

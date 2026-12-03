@@ -2,7 +2,7 @@
 Titles Latest keeps hidden after Trakt re-lists them.
 
 Latest is Trakt's "recently updated" feed: any metadata edit gives a title a new
-timestamp and lifts it above the review marker. Two per-user memories survive
+timestamp and lifts it above the review marker. Per-user memories survive
 that bump:
 
 - ``not_interested``: the user's Trakt hidden recommendations
@@ -20,6 +20,7 @@ from models import CachedMedia, User, UserDismissedTitle, db
 
 NOT_INTERESTED = 'not_interested'
 REVIEWED = 'reviewed'
+RECS_SKIPPED = 'recs_skipped'
 
 _FEED_SOURCE = 'trakt_db_updates'
 
@@ -33,6 +34,19 @@ def dismissed_ids(user_id: int, media_type: str, reason: str) -> set[int]:
         .all()
     )
     return {int(r[0]) for r in rows}
+
+
+def record_recs_skipped(user_id: int, media_type: str, trakt_id: int) -> None:
+    """Remember a Recommended skip. Local only — Trakt is not told."""
+    exists = UserDismissedTitle.query.filter_by(
+        user_id=user_id, media_type=media_type,
+        trakt_id=int(trakt_id), reason=RECS_SKIPPED,
+    ).first()
+    if exists is None:
+        db.session.add(UserDismissedTitle(
+            user_id=user_id, media_type=media_type,
+            trakt_id=int(trakt_id), reason=RECS_SKIPPED,
+        ))
 
 
 def record_not_interested(user_id: int, media_type: str, trakt_id: int) -> None:
