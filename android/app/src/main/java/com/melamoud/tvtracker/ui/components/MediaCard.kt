@@ -150,6 +150,16 @@ fun MediaCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val favActors = item.favoriteActors.filter { it.isNotBlank() }
+                if (favActors.isNotEmpty()) {
+                    Text(
+                        "Favorite actors: ${favActors.joinToString(", ")}",
+                        color = AccentGold,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val origin = item.countryName?.takeIf { it.isNotBlank() }
                 val genreLine = listOfNotNull(origin) + item.genres.take(6)
                 if (genreLine.isNotEmpty()) {

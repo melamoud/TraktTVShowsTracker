@@ -140,6 +140,7 @@ data class MediaItemDto(
     @SerializedName("is_marker") val isMarker: Boolean = false,
     @SerializedName("older_than_marker") val olderThanMarker: Boolean = false,
     val match: CardMatchDto? = null,
+    @SerializedName("favorite_actors") val favoriteActors: List<String> = emptyList(),
 )
 
 data class FilterListDto(
@@ -501,6 +502,7 @@ data class AlertItemDto(
     @SerializedName("alerts_pinned") val alertsPinned: Boolean = false,
     @SerializedName("title_watched") val titleWatched: Boolean = false,
     val match: MatchDto? = null,
+    @SerializedName("favorite_actors") val favoriteActors: List<String> = emptyList(),
 )
 
 data class AlertEntryDto(

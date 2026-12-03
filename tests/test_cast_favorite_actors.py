@@ -1,8 +1,12 @@
 """Cast cache + favorite-actor preference tests."""
 
+from datetime import datetime
 from unittest.mock import patch
 
-from models import CachedMedia, CachedPerson, MediaCastMember, UserFavoriteActor, db
+from models import (
+    CachedMedia, CachedPerson, MediaCastMember, User, UserFavoriteActor,
+    UserMediaState, db,
+)
 from tests.conftest import login_client
 
 
@@ -234,6 +238,109 @@ def test_api_favorite_actor_toggles_and_prefs_remove(app, client, user):
 
     with app.app_context():
         assert UserFavoriteActor.query.filter_by(user_id=user).count() == 0
+
+
+def test_favorite_actor_names_follow_cast_order_and_skip_others(app, user):
+    """Card names are favorites only, in cast order, with duplicates collapsed."""
+    from services.cast_service import favorite_actor_names_by_media
+
+    with app.app_context():
+        media = CachedMedia(
+            media_type='movie', trakt_id=100, title='Test Movie', year=2026,
+            cast_fetched_at=datetime(2026, 12, 1),
+        )
+        plain = CachedMedia(
+            media_type='movie', trakt_id=101, title='No Stars', year=2026,
+        )
+        ada = CachedPerson(trakt_id=501, name='Ada Actor')
+        bea = CachedPerson(trakt_id=502, name='Bea Player')
+        db.session.add_all([media, plain, ada, bea])
+        db.session.flush()
+        db.session.add_all([
+            MediaCastMember(
+                cached_media_id=media.id, person_id=bea.id, sort_order=0,
+            ),
+            MediaCastMember(
+                cached_media_id=media.id, person_id=ada.id, sort_order=1,
+            ),
+            UserFavoriteActor(user_id=user, person_id=ada.id),
+        ])
+        db.session.commit()
+        account = db.session.get(User, user)
+        names = favorite_actor_names_by_media(account, [media.id, plain.id])
+        assert names[media.id] == ['Ada Actor']
+        assert plain.id not in names
+
+
+def test_latest_card_lists_favorite_actors_and_skips_the_rest(app, client, user):
+    """Latest shows favorite-actor names under Match, and no line when there are none."""
+    with app.app_context():
+        hit = CachedMedia(
+            media_type='movie', trakt_id=100, title='Star Hit', year=2026,
+            trakt_listed_at=datetime(2026, 12, 2), feed_source='trakt_db_updates',
+            genres_json='["Drama"]', cast_fetched_at=datetime(2026, 12, 1),
+        )
+        miss = CachedMedia(
+            media_type='movie', trakt_id=101, title='Plain Miss', year=2026,
+            trakt_listed_at=datetime(2026, 12, 1), feed_source='trakt_db_updates',
+            genres_json='["Drama"]',
+        )
+        ada = CachedPerson(trakt_id=501, name='Ada Actor')
+        bea = CachedPerson(trakt_id=502, name='Bea Player')
+        db.session.add_all([hit, miss, ada, bea])
+        db.session.flush()
+        db.session.add(MediaCastMember(
+            cached_media_id=hit.id, person_id=ada.id, sort_order=0,
+        ))
+        db.session.add(MediaCastMember(
+            cached_media_id=hit.id, person_id=bea.id, sort_order=1,
+        ))
+        db.session.add(UserFavoriteActor(user_id=user, person_id=ada.id))
+        db.session.commit()
+
+    login_client(client, app, user)
+    with patch('routes.catalog_routes.feed_count', return_value=2), patch(
+        'routes.catalog_routes.ensure_catalog_through_marker'
+    ), patch('routes.catalog_routes.catalog_has_more_older', return_value=False), patch(
+        'services.sync_jobs.enrich_media_list_for_display'
+    ):
+        resp = client.get('/latest/movies?match_only=0')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert 'Favorite actors: Ada Actor' in html
+    assert 'Bea Player' not in html
+    assert html.count('Favorite actors:') == 1
+    assert 'fav-actors' in html
+
+
+def test_my_movies_card_lists_favorite_actors(app, client, user):
+    """My movies uses the same favorite-actor line when cast is already saved."""
+    with app.app_context():
+        media = CachedMedia(
+            media_type='movie', trakt_id=100, title='Star Hit', year=2026,
+            cast_fetched_at=datetime(2026, 12, 1),
+        )
+        ada = CachedPerson(trakt_id=501, name='Ada Actor')
+        db.session.add_all([media, ada])
+        db.session.flush()
+        db.session.add(MediaCastMember(
+            cached_media_id=media.id, person_id=ada.id, sort_order=0,
+        ))
+        db.session.add(UserFavoriteActor(user_id=user, person_id=ada.id))
+        db.session.add(UserMediaState(
+            user_id=user, media_type='movie', trakt_id=100, on_watchlist=True,
+        ))
+        db.session.commit()
+
+    login_client(client, app, user)
+    with patch('routes.user_routes.ensure_user_media_fresh', return_value=False), \
+         patch('routes.user_routes.trakt_client.get_personal_lists', return_value=[]), \
+         patch('routes.user_routes.ensure_media_cached'), \
+         patch('routes.user_routes.enrich_media_list_for_display'):
+        resp = client.get('/my/movies?lists_set=1&lists=watchlist&filter=lists')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert 'Favorite actors: Ada Actor' in html
 
 
 def test_api_favorite_actor_unknown_person(app, client, user):

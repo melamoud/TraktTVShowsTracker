@@ -46,6 +46,8 @@
       {% set rating = row.rating %}{% set favorited = row.favorited %}
       {% include '_rate_favorite_tags.html' %}
     </div>
+    {% set favorite_actors = row.favorite_actors %}
+    {% include '_favorite_actors_line.html' %}
     {% set found_on = row.found_on %}{% set title = m.title %}{% set year = m.year %}
     {% include '_found_on_tags.html' %}
     {% if row.my_providers %}

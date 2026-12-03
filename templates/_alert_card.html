@@ -48,6 +48,8 @@
         {% for k in match.keywords %}<span class="tag match">{{ k }}</span>{% endfor %}
       </div>
     {% endif %}
+    {% set favorite_actors = card.favorite_actors %}
+    {% include '_favorite_actors_line.html' %}
     {% set title = m.title if m else n.title %}
     {% set year = m.year if m else none %}
     {% if card.found_on %}

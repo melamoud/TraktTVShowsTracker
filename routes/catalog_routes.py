@@ -326,6 +326,12 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
         }
         attach_availability(row)
         decorated.append(row)
+    if getattr(current_user, 'is_authenticated', False):
+        from services.cast_service import attach_favorite_actors
+        attach_favorite_actors(current_user, decorated)
+    else:
+        for row in decorated:
+            row['favorite_actors'] = []
     return decorated
 
 
@@ -1249,7 +1255,7 @@ def load_media_detail(media_type: str, trakt_id: int) -> dict:
         genres = json.loads(media.genres_json or '[]')
     except json.JSONDecodeError:
         genres = []
-    from services.cast_service import cast_for_detail
+    from services.cast_service import attach_favorite_actors, cast_for_detail
     try:
         cast = cast_for_detail(media, current_user)
     except Exception as exc:
@@ -1261,6 +1267,7 @@ def load_media_detail(media_type: str, trakt_id: int) -> dict:
         except Exception:
             pass
         cast = []
+    attach_favorite_actors(current_user, rows)
     return {
         'ok': True,
         'row': rows[0],

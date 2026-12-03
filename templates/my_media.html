@@ -285,6 +285,8 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           {% if m and m.country %}<span class="tag">{{ country_label(m.country) }}</span>{% endif %}
           {% for g in row.genres[:6] %}<span class="tag">{{ g }}</span>{% endfor %}
         </div>
+        {% set favorite_actors = row.favorite_actors %}
+        {% include '_favorite_actors_line.html' %}
         {% set found_on = row.found_on %}
         {% set title = m.title if m else '' %}
         {% set year = m.year if m else none %}

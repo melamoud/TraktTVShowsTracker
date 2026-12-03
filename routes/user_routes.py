@@ -1062,6 +1062,9 @@ def _my_media(media_type: str):
         attach_availability(row)
         rows.append(row)
 
+    from services.cast_service import attach_favorite_actors
+    attach_favorite_actors(current_user, rows)
+
     selected_set = set(selected_lists)
     filter_lists_payload = [
         {
@@ -2291,6 +2294,8 @@ def _collect_alert_cards(*, force_inbox=None) -> dict:
             c for c in cards
             if c.get('media_pair') and not c.get('found_on')
         ]
+    from services.cast_service import attach_favorite_actors
+    attach_favorite_actors(current_user, cards)
     display_group = False if inbox else group_shows
     entries = _group_alert_cards(cards, group_shows=display_group, sort=sort)
     return {

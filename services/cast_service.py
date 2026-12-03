@@ -207,6 +207,88 @@ def favorite_actor_trakt_ids(user: User) -> set[int]:
     return {int(r[0]) for r in rows if r[0]}
 
 
+_FAV_ACTOR_ID_CHUNK = 500
+
+
+def favorite_actor_names_by_media(user: User, media_ids) -> dict[int, list[str]]:
+    """
+    Map CachedMedia.id to this user's favorite-actor names, in cast order.
+
+    Uses cast already stored on the title. A title with no cast loaded, or
+    none of the user's favorites in that cast, is left out of the map.
+    """
+    if not user or not getattr(user, 'id', None):
+        return {}
+    ids: list[int] = []
+    seen_ids: set[int] = set()
+    for raw in media_ids or []:
+        try:
+            media_id = int(raw)
+        except (TypeError, ValueError):
+            continue
+        if media_id <= 0 or media_id in seen_ids:
+            continue
+        seen_ids.add(media_id)
+        ids.append(media_id)
+    if not ids:
+        return {}
+    if UserFavoriteActor.query.filter_by(user_id=user.id).first() is None:
+        return {}
+
+    out: dict[int, list[str]] = {}
+    seen_names: dict[int, set[str]] = {}
+    for start in range(0, len(ids), _FAV_ACTOR_ID_CHUNK):
+        chunk = ids[start:start + _FAV_ACTOR_ID_CHUNK]
+        rows = (
+            db.session.query(MediaCastMember.cached_media_id, CachedPerson.name)
+            .join(CachedPerson, CachedPerson.id == MediaCastMember.person_id)
+            .join(
+                UserFavoriteActor,
+                UserFavoriteActor.person_id == MediaCastMember.person_id,
+            )
+            .filter(
+                UserFavoriteActor.user_id == user.id,
+                MediaCastMember.cached_media_id.in_(chunk),
+            )
+            .order_by(
+                MediaCastMember.cached_media_id.asc(),
+                MediaCastMember.sort_order.asc(),
+                MediaCastMember.id.asc(),
+            )
+            .all()
+        )
+        for media_id, name in rows:
+            label = (name or '').strip()
+            if not label:
+                continue
+            fold = label.casefold()
+            bucket = seen_names.setdefault(int(media_id), set())
+            if fold in bucket:
+                continue
+            bucket.add(fold)
+            out.setdefault(int(media_id), []).append(label)
+    return out
+
+
+def attach_favorite_actors(user: User, rows: list[dict]) -> None:
+    """Set ``favorite_actors`` (name list) on each card. Always a list."""
+    media_ids = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        media = row.get('media')
+        media_id = getattr(media, 'id', None) if media is not None else None
+        if media_id:
+            media_ids.append(media_id)
+    names = favorite_actor_names_by_media(user, media_ids) if media_ids else {}
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        media = row.get('media')
+        media_id = getattr(media, 'id', None) if media is not None else None
+        row['favorite_actors'] = list(names.get(int(media_id), [])) if media_id else []
+
+
 def list_favorite_actors(user: User) -> list[CachedPerson]:
     """Favorite actors ordered by name for Preferences."""
     if not user or not getattr(user, 'id', None):

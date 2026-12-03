@@ -393,6 +393,7 @@ button.pill-btn.on { color: #041210; background: var(--accent); border-color: va
   max-width: 70ch;
 }
 .meta { color: var(--muted); font-size: .92rem; line-height: 1.45; }
+.meta.fav-actors { color: var(--match); }
 
 /* Home hub links: title + blurb side-by-side (not the poster grid). */
 .media-row.home-nav {

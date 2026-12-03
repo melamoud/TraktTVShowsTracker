@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-03 — Favorite actors on cards (1.0.36)
+
+- Latest, Recommendations, Search, My movies/shows, Alerts, and the title page list favorite-actor names when that title’s saved cast includes one. The line sits under **Match**. Cards with none do not add a blank row
+- The Android app shows the same line on those cards, alerts, and the title page
+- Updated [Latest movies](help/user/latest_movies.md), [Preferences](help/user/preferences.md), and [Android app](help/user/android.md)
+
 ## 2026-11-26 — Hide countries in Preferences (1.0.35)
 
 - Trakt’s primary country (one code, such as India) is stored on each title and shown on the card and title page

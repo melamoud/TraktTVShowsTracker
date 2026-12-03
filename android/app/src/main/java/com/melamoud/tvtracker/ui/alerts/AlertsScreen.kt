@@ -553,6 +553,14 @@ private fun AlertItemCard(
                         match.keywords.forEach { AlertMatchChip(it) }
                     }
                 }
+                val favActors = item.favoriteActors.filter { it.isNotBlank() }
+                if (favActors.isNotEmpty()) {
+                    Text(
+                        "Favorite actors: ${favActors.joinToString(", ")}",
+                        color = AccentGold,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 if (item.foundOn.isNotEmpty() || item.foundOnLinks.isNotEmpty()) {
                     ServiceLinksLine(
                         prefix = "Found on:",

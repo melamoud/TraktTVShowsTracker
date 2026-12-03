@@ -1,0 +1,4 @@
+{# Set favorite_actors (list of names) before including. Renders nothing when empty. #}
+{% if favorite_actors %}
+<div class="meta fav-actors">Favorite actors: {{ favorite_actors|join(', ') }}</div>
+{% endif %}

@@ -151,6 +151,7 @@ def serialize_media_item(row: dict, media_type: str | None = None) -> dict:
             'genres': list(match.get('genres') or []),
             'keywords': list(match.get('keywords') or []),
         },
+        'favorite_actors': list(row.get('favorite_actors') or []),
     }
 
 
@@ -345,6 +346,7 @@ def serialize_alert_card(card: dict) -> dict:
             'genres': list(match.get('genres') or []),
             'keywords': list(match.get('keywords') or []),
         },
+        'favorite_actors': list(card.get('favorite_actors') or []),
     }
 
 

@@ -280,6 +280,16 @@ private fun DetailHero(item: MediaItemDto, detail: MediaDetailResponse, baseUrl:
         if (item.favorited) TagChip("Favorite", gold = true)
         if (item.pinned) TagChip("Pinned", gold = true)
     }
+    val favActors = detail.cast.mapNotNull { actor ->
+        actor.name.takeIf { actor.favorited && it.isNotBlank() }
+    }.distinct()
+    if (favActors.isNotEmpty()) {
+        Text(
+            "Favorite actors: ${favActors.joinToString(", ")}",
+            color = AccentGold,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
     if (item.foundOn.isNotEmpty() || item.foundOnLinks.isNotEmpty()) {
         ServiceLinksLine(
             prefix = "Found on:",

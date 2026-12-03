@@ -28,7 +28,8 @@ The recommendation list is cached locally for the admin **Trakt read cache** TTL
 
 ## Highlights
 
-- **Purple** tags — which of your genres/keywords matched (same as Latest)  
+- **Purple** tags — which of your genres/keywords matched (same as Latest)
+- **Favorite actors** — names under the **Match** line when the saved cast includes one of yours; no line otherwise  
 - **Plays on your services** — teal highlight for services you own that list the title (needs `TMDB_API_KEY`)  
 - **Found on** / **Found on…** — same local labels as My / Search; **Search** in the picker opens that service for the title  
 - **Set lists…** — multi-select Wishlist + your Trakt personal lists (hide unused lists under Preferences)  

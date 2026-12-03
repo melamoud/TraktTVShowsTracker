@@ -231,6 +231,8 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
         {% if row.match.reasons %}
           <div class="meta">Match: {{ row.match.reasons|join(' · ') }}</div>
         {% endif %}
+        {% set favorite_actors = row.favorite_actors %}
+        {% include '_favorite_actors_line.html' %}
         <div class="actions">
           <button class="btn btn-small{% if not row.on_watchlist %} btn-primary{% endif %}" type="button"
                   data-action="lists-edit"
