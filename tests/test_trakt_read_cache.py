@@ -586,3 +586,67 @@ def test_cache_is_fresh_respects_age():
     assert cache_is_fresh(datetime.utcnow(), timedelta(hours=2)) is True
     assert cache_is_fresh(datetime.utcnow() - timedelta(hours=3), timedelta(hours=2)) is False
     assert cache_is_fresh(None, timedelta(hours=2)) is False
+
+
+def test_providers_are_fresh_skips_recent_empty_checks(app):
+    """A title with no streaming offers is not re-fetched inside the TTL."""
+    from models import CachedMedia
+    from services.sync_jobs import providers_are_fresh
+
+    with app.app_context():
+        media = CachedMedia(media_type='show', trakt_id=1, title='T', tmdb_id=9)
+        assert providers_are_fresh(media) is False
+        media.provider_checked_at = datetime.utcnow()
+        assert providers_are_fresh(media) is True
+        media.provider_checked_at = datetime.utcnow() - timedelta(hours=5)
+        assert providers_are_fresh(media) is False
+        media.tmdb_id = None
+        assert providers_are_fresh(media) is True
+
+
+def test_recommendation_warm_fetches_only_stale_feeds(app, user):
+    """Background rec refresh leaves a fresh feed alone and reloads a stale one."""
+    from services.sync_jobs import refresh_user_recommendation_feeds
+    from services.trakt_cache import save_recommendations_cache
+
+    movie = [{
+        'movie': {'title': 'Fresh Movie', 'year': 2026, 'ids': {'trakt': 11}},
+    }]
+    show = [{
+        'show': {'title': 'Old Show', 'year': 2024, 'ids': {'trakt': 22}},
+    }]
+    fresh_show = [{
+        'show': {
+            'title': 'New Show',
+            'year': 2026,
+            'ids': {'trakt': 42},
+            'genres': ['drama'],
+        },
+    }]
+    with app.app_context():
+        user_obj = db.session.get(User, user)
+        save_recommendations_cache(user, 'movie', None, movie)
+        save_recommendations_cache(user, 'show', None, show)
+        stale = UserRecommendationCache.query.filter_by(
+            user_id=user, media_type='show', genre_slug='all',
+        ).first()
+        stale.fetched_at = datetime.utcnow() - timedelta(hours=5)
+        db.session.commit()
+
+        with patch('services.trakt_client.get_recommendations', return_value=fresh_show) as recs, \
+             patch('services.sync_jobs.enrich_media_list_for_display', return_value=[]), \
+             patch('services.sync_jobs._warm_providers'):
+            fetches = refresh_user_recommendation_feeds(user_obj)
+
+        assert fetches == 1
+        assert recs.call_count == 1
+        assert recs.call_args.args[1] == 'show'
+        assert recs.call_args.kwargs['genres'] is None
+        saved = UserRecommendationCache.query.filter_by(
+            user_id=user, media_type='show', genre_slug='all',
+        ).first()
+        assert 'New Show' in (saved.payload_json or '')
+        movie_row = UserRecommendationCache.query.filter_by(
+            user_id=user, media_type='movie', genre_slug='all',
+        ).first()
+        assert 'Fresh Movie' in (movie_row.payload_json or '')

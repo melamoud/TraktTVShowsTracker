@@ -2,10 +2,11 @@
 
 ## Scheduler
 
-The scheduler controls two background jobs:
+The scheduler controls three background jobs:
 
 - **Catalog sync** — refreshes newest Trakt `/movies` and `/shows` updates and enriches metadata for the Latest pages.
 - **Media alerts** — checks release day, new streaming providers, and newly aired episodes/seasons for all users (Trakt calendar + TMDB). Moderately network-heavy, so the default is clock-aligned every **4 hours**.
+- **Screen cache** — reloads the lists you open from the nav (Latest, Recommendations, My list membership, hidden titles, calendar) so those pages read SQLite. It runs on the **Trakt read cache** interval below (default every **2 hours**). Set that interval to `24` for a daily refresh.
 
 Admins can change the schedule from **Admin → Scheduler** without restarting the server. Each job can run either:
 
@@ -18,7 +19,7 @@ Each cache object decision is written to `logs/app.log` as `Cache user_media hit
 
 ## Trakt read cache
 
-**Admin → Scheduler** also has **Trakt read cache TTL (hours)** (default `2`). Page loads — including browser Back — read SQLite for watchlist/watched/list membership, calendar, per-show progress, recommendations, Search results, and list *names*. The hourly **catalog sync** probes Trakt `last_activities` for every active user and full-pulls membership only when that user’s clocks moved (trakt.tv / other-device edits). **Set lists** still probes before showing checkboxes. Other objects contact Trakt when they are older than the TTL, after **Refresh from Trakt**, or when an in-app write could not update the local object. Progress, My, Latest tags, Recs tags, and Alerts share the same title/progress rows, so a watch on Progress is what Alerts sees.
+**Admin → Scheduler** also has **Trakt read cache TTL (hours)** (default `2`). That number is the screen-cache job interval and the staleness limit for page loads. Page loads — including browser Back — read SQLite for watchlist/watched/list membership, calendar, per-show progress, recommendations, Search results, and list *names*. The screen-cache job (and the hourly catalog sync) keep those objects inside the TTL, so opening Latest, Rec movies, Rec shows, or My usually does not call Trakt. A page still contacts Trakt when its copy is older than the TTL (the job has not run yet), after **Refresh from Trakt**, or when an in-app write could not update the local object. Search still calls Trakt for a query that is not already cached. Progress, My, Latest tags, Recs tags, and Alerts share the same title/progress rows, so a watch on Progress is what Alerts sees. The Rec movies / Rec shows badge is the warmed list (matches / remaining); it updates when the job refreshes, not when you click the link.
 
 ## Environment variables
 

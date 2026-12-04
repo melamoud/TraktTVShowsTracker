@@ -13,6 +13,7 @@
     Scheduler is running.
     Catalog sync next run: {% if status.catalog_sync.next_run_time %}{{ status.catalog_sync.next_run_time.strftime('%Y-%m-%d %H:%M %Z') }}{% else %}disabled / not scheduled{% endif %}.
     Media alerts next run: {% if status.media_alerts.next_run_time %}{{ status.media_alerts.next_run_time.strftime('%Y-%m-%d %H:%M %Z') }}{% else %}disabled / not scheduled{% endif %}.
+    Screen cache next run: {% if status.screen_cache.next_run_time %}{{ status.screen_cache.next_run_time.strftime('%Y-%m-%d %H:%M %Z') }}{% else %}not scheduled{% endif %}.
   {% else %}
     Scheduler status: stopped.
   {% endif %}
@@ -76,11 +77,15 @@
 
   <h2>Trakt read cache</h2>
   <p class="muted">
-    Page loads (including browser Back) read local cache for watchlist, lists,
-    calendar, progress, and recommendations. Trakt is contacted when that
-    object’s cache is older than this TTL, after <strong>Refresh from Trakt</strong>,
-    or when an in-app write could not update the local object. Default 2 hours.
-    Changes made only on trakt.tv wait until the TTL expires.
+    This many hours is both the background refresh and the “open the page”
+    rule. A screen-cache job reloads Latest, Recommendations (movies and
+    shows, including genre tabs you have already opened), list membership,
+    hidden titles, and the calendar on this interval (default 2 hours, or
+    set it to 24 for once a day). Opening a page reads that local copy.
+    Trakt is contacted on navigation only when that copy is older than this
+    TTL, after <strong>Refresh from Trakt</strong>, or when an in-app write
+    could not update the local object. Changes made only on trakt.tv wait
+    until the next refresh.
   </p>
   <label>TTL (hours)
     <input type="number" name="trakt_read_cache_hours" min="0.25" max="168" step="0.25" value="{{ status.config.trakt_read_cache_hours or 2 }}" style="width:5rem;">

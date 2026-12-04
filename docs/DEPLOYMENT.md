@@ -48,7 +48,7 @@ copy .env.example .env
 run.bat
 ```
 
-`run.bat` starts HTTPS with the scheduler (catalog sync + release checks). Use `stop.bat` to stop (also clears stale listeners on port 8300).
+`run.bat` starts HTTPS with the scheduler (catalog sync, screen cache, and release checks). Use `stop.bat` to stop (also clears stale listeners on port 8300).
 
 ### Windows service / Task Scheduler (optional)
 

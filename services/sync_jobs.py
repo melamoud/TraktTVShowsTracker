@@ -1654,6 +1654,27 @@ def _update_latest_aired_for_show(user_id: int, trakt_id: int) -> bool:
     return True
 
 
+def providers_are_fresh(media: CachedMedia) -> bool:
+    """True when this title has no TMDB id, or providers were checked within the TTL."""
+    from services.trakt_cache import cache_is_fresh
+
+    if not getattr(media, 'tmdb_id', None):
+        return True
+    return cache_is_fresh(getattr(media, 'provider_checked_at', None))
+
+
+def _warm_providers(items: list[CachedMedia], limit: int = 40) -> None:
+    """Fill streaming lists that are missing or older than the read-cache TTL."""
+    done = 0
+    for media in items:
+        if done >= limit:
+            break
+        if providers_are_fresh(media):
+            continue
+        sync_providers_for_media(media)
+        done += 1
+
+
 def sync_providers_for_media(media: CachedMedia) -> list[str]:
     """Refresh TMDB providers for one media row; return provider names found."""
     if not tmdb_configured() or not media.tmdb_id:
@@ -1694,6 +1715,180 @@ def check_release_watches(app: Flask) -> int:
 
     with trakt_call_source('scheduler media_alerts'):
         return run_media_alerts(app)
+
+
+def _saved_bool(block: dict, key: str, default: bool) -> bool:
+    val = block.get(key, default)
+    return val if isinstance(val, bool) else default
+
+
+def recommendation_genres_to_warm(user, media_type: str) -> list[str | None]:
+    """
+    Genre feeds to keep warm: All, the saved tab, and any tab already cached.
+
+    Never-opened genre tabs stay cold so a background pass does not fan out
+    across every preference genre.
+    """
+    from models import UserRecommendationCache
+    from services.view_prefs import get_view
+
+    slugs = {'all'}
+    saved = get_view(user, f'rec_{media_type}s').get('category') or 'all'
+    saved = str(saved).strip().lower() or 'all'
+    slugs.add(saved)
+    rows = (
+        UserRecommendationCache.query
+        .filter_by(user_id=user.id, media_type=media_type)
+        .with_entities(UserRecommendationCache.genre_slug)
+        .all()
+    )
+    for (slug,) in rows:
+        slugs.add((slug or 'all').strip().lower() or 'all')
+    ordered = ['all'] + sorted(slug for slug in slugs if slug != 'all')
+    return [None if slug == 'all' else slug for slug in ordered]
+
+
+def refresh_user_recommendation_feeds(user) -> int:
+    """
+    Refresh recommendation feeds older than the read-cache TTL.
+
+    Returns how many Trakt recommendation calls ran. Fresh feeds are left
+    alone. The All feed is also written into CachedMedia so nav badges match
+    the list you see after opening the page.
+    """
+    from services import trakt_client
+    from services.catalog_badges import invalidate_catalog_badges
+    from services.trakt_cache import (
+        cache_http_span,
+        load_recommendations_cache,
+        log_cache_event,
+        recs_genre_key,
+        save_recommendations_cache,
+    )
+    from services.view_prefs import get_view
+
+    fetches = 0
+    warmed: list[CachedMedia] = []
+    for media_type in ('movie', 'show'):
+        prefs = get_view(user, f'rec_{media_type}s')
+        hide_watched = _saved_bool(prefs, 'hide_watched', True)
+        hide_wishlist = _saved_bool(prefs, 'hide_wishlist', True)
+        for genre in recommendation_genres_to_warm(user, media_type):
+            item = f'{media_type}:{recs_genre_key(genre)}'
+            if load_recommendations_cache(user.id, media_type, genre) is not None:
+                log_cache_event('recs', 'hit', user=user, item=item, calls=0)
+                continue
+            span = cache_http_span()
+            try:
+                payload = trakt_client.get_recommendations(
+                    user,
+                    media_type,
+                    limit=100,
+                    genres=genre,
+                    ignore_watched=hide_watched,
+                    ignore_collected=True,
+                    ignore_watchlisted=hide_wishlist,
+                )
+            except Exception as exc:
+                logger.warning(
+                    'Recommendation warm failed for user %s %s: %s',
+                    user.id, item, exc,
+                )
+                continue
+            save_recommendations_cache(user.id, media_type, genre, payload or [])
+            fetches += 1
+            log_cache_event(
+                'recs', 'fetch', user=user, item=item, reason='scheduler', calls=span(),
+            )
+            if genre is None:
+                for entry in payload or []:
+                    row = upsert_cached_media(media_type, entry)
+                    if row is not None:
+                        warmed.append(row)
+            try:
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                logger.warning('Could not store recommendation warm for user %s %s', user.id, item)
+    if warmed:
+        try:
+            enrich_media_list_for_display(warmed, max_fetches=20)
+            _warm_providers(warmed, limit=40)
+        except Exception as exc:
+            logger.warning('Recommendation warm enrich failed for user %s: %s', user.id, exc)
+            db.session.rollback()
+    invalidate_catalog_badges(user.id)
+    return fetches
+
+
+def refresh_navigation_caches(app: Flask) -> None:
+    """
+    Keep nav screens on SQLite so opening one does not wait on Trakt.
+
+    Runs on the admin Trakt read-cache interval (default 2 hours). A page
+    still contacts Trakt when its own cache is older than that same interval
+    (the job missed, or this is the first visit).
+    """
+    from services.trakt_client import trakt_call_source
+
+    with app.app_context():
+        with trakt_call_source('scheduler screen_cache'):
+            try:
+                _refresh_navigation_caches()
+            except Exception:
+                logger.exception('Screen cache refresh failed')
+                db.session.rollback()
+
+
+def _refresh_navigation_caches() -> None:
+    from datetime import date, timedelta
+
+    from models import User
+    from services.calendar_view import ensure_user_calendar_fresh
+    from services.catalog_badges import invalidate_catalog_badges
+    from services.dismissed_titles import ensure_not_interested_fresh
+    from services.trakt_cache import cache_http_span, cache_is_fresh, log_cache_event
+    from services.user_media_sync import ensure_user_media_fresh
+
+    for media_type in ('movie', 'show'):
+        try:
+            span = cache_http_span()
+            if feed_count(media_type) == 0:
+                bootstrap_catalog_initial(media_type)
+                log_cache_event(
+                    'latest', 'fetch', item=media_type, reason='scheduler', calls=span(),
+                )
+            elif _should_refresh_newest(media_type):
+                refresh_catalog_newest(media_type, pages=1)
+                log_cache_event(
+                    'latest', 'fetch', item=media_type, reason='scheduler', calls=span(),
+                )
+            else:
+                log_cache_event('latest', 'hit', item=media_type, calls=0)
+        except Exception as exc:
+            logger.warning('Latest warm failed for %s: %s', media_type, exc)
+            db.session.rollback()
+
+    today = date.today()
+    users = User.query.filter_by(is_active_account=True).all()
+    for user in users:
+        if not getattr(user, 'access_token_enc', None):
+            continue
+        try:
+            if not cache_is_fresh(getattr(user, 'last_sync_at', None)):
+                ensure_user_media_fresh(user, probe=True)
+            ensure_not_interested_fresh(user)
+            refresh_user_recommendation_feeds(user)
+            # Same window the alerts job uses, plus movies, so My calendar
+            # grids are already local when you switch to them.
+            ensure_user_calendar_fresh(
+                user, today - timedelta(days=33), 66,
+                media_types=('movie', 'show'),
+            )
+        except Exception as exc:
+            logger.warning('Screen cache warm failed for user %s: %s', user.id, exc)
+            db.session.rollback()
+    invalidate_catalog_badges()
 
 
 def run_catalog_sync_job(app: Flask) -> None:
@@ -1823,6 +2018,27 @@ def apply_scheduler_config(app: Flask, scheduler=None) -> None:
     config = get_or_create_scheduler_config(app)
 
     try:
+        scheduler.remove_job('screen_cache')
+    except Exception:
+        pass
+    from services.trakt_cache import (
+        MAX_TRAKT_READ_CACHE_HOURS,
+        MIN_TRAKT_READ_CACHE_HOURS,
+    )
+    cache_hours = float(getattr(config, 'trakt_read_cache_hours', None) or 2.0)
+    cache_hours = max(MIN_TRAKT_READ_CACHE_HOURS, min(MAX_TRAKT_READ_CACHE_HOURS, cache_hours))
+    scheduler.add_job(
+        refresh_navigation_caches,
+        'interval',
+        hours=cache_hours,
+        args=[app],
+        id='screen_cache',
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+    )
+
+    try:
         scheduler.remove_job('catalog_sync')
     except Exception:
         pass
@@ -1888,9 +2104,10 @@ def apply_scheduler_config(app: Flask, scheduler=None) -> None:
             )
 
     app.logger.info(
-        'Scheduler config applied: catalog %s, alerts %s',
+        'Scheduler config applied: catalog %s, alerts %s, screen cache every %sh',
         'enabled' if config.catalog_sync_enabled else 'disabled',
         'enabled' if config.media_alerts_enabled else 'disabled',
+        cache_hours,
     )
 
 
@@ -1903,7 +2120,7 @@ def get_scheduler_status(app: Flask) -> dict:
         'running': scheduler is not None and getattr(scheduler, 'running', False),
     }
     if scheduler:
-        for job_id in ('catalog_sync', 'media_alerts'):
+        for job_id in ('catalog_sync', 'media_alerts', 'screen_cache'):
             job = scheduler.get_job(job_id)
             status[job_id] = {
                 'next_run_time': getattr(job, 'next_run_time', None) if job else None,
@@ -1927,11 +2144,24 @@ def start_scheduler(app: Flask):
         next_alerts = getattr(job, 'next_run_time', None) if job else None
     except Exception:
         pass
+    # First warm shortly after boot so a restart does not leave screens stale
+    # until a full cache interval has passed.
+    try:
+        from datetime import timedelta, timezone
+        screen_job = scheduler.get_job('screen_cache')
+        if screen_job is not None:
+            screen_job.modify(
+                next_run_time=datetime.now(timezone.utc) + timedelta(seconds=45),
+            )
+    except Exception:
+        app.logger.warning('Could not schedule the first screen-cache warm', exc_info=True)
     app.logger.info(
-        'Scheduler started (catalog every %sm, alerts every %sh @ :00 %s, next alerts %s)',
+        'Scheduler started (catalog every %sm, alerts every %sh @ :00 %s, '
+        'screen cache every %sh, next alerts %s)',
         config.catalog_sync_interval_minutes,
         config.media_alerts_interval_hours,
         getattr(config, 'media_alerts_timezone', 'America/New_York'),
+        getattr(config, 'trakt_read_cache_hours', 2),
         next_alerts,
     )
     return scheduler

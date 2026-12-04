@@ -1,5 +1,12 @@
 # Changes log
 
+## 2026-12-04 — Nav screens refresh in the background
+
+- A screen-cache job reloads Latest, Recommendations, list membership, hidden titles, and the calendar on the admin **Trakt read cache** interval (default every 2 hours; set it to 24 for daily)
+- Opening those pages reads the local copy and calls Trakt only when that copy is older than the same interval, or when you click **Refresh**
+- Rec streaming lookups are skipped when they were checked inside that window, so a title with no offers is not fetched again on every visit
+- Updated [System configuration](help/admin/system_config.md), [Recommended movies](help/user/recommended_movies.md), [Recommended shows](help/user/recommended_shows.md), [Latest movies](help/user/latest_movies.md), [My movies](help/user/my_movies.md), [My shows](help/user/my_shows.md), and [Search](help/user/search.md)
+
 ## 2026-12-03 — Skip a recommendation, and any list hides it (1.0.37)
 
 - **Skip** removes that title from Recommended in this app. It is not a Trakt list and does not send “Not interested,” so similar titles can still appear

@@ -70,3 +70,25 @@ def test_apply_scheduler_interval_uses_timezone_cron(app):
 def test_default_scheduler_config_has_no_startup_delay():
     assert DEFAULT_SCHEDULER_CONFIG['alerts_startup_delay_seconds'] == 0
     assert DEFAULT_SCHEDULER_CONFIG['media_alerts_interval_hours'] == 4.0
+
+
+def test_screen_cache_job_uses_read_cache_ttl(app):
+    """Nav warm-up runs on the same interval as the Trakt read-cache TTL."""
+    with app.app_context():
+        row = get_or_create_scheduler_config(app)
+        row.trakt_read_cache_hours = 6
+        db.session.commit()
+
+        from apscheduler.schedulers.background import BackgroundScheduler
+        scheduler = BackgroundScheduler(daemon=True)
+        app.extensions['shows_scheduler'] = scheduler
+        scheduler.start()
+        try:
+            apply_scheduler_config(app, scheduler)
+            job = scheduler.get_job('screen_cache')
+            assert job is not None
+            assert job.trigger.interval.total_seconds() == 6 * 3600
+            assert job.max_instances == 1
+        finally:
+            scheduler.shutdown(wait=False)
+            app.extensions.pop('shows_scheduler', None)

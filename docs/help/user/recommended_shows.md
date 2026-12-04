@@ -34,4 +34,4 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 - **Skip** — removes this show from Recommended here only
 - **Hide recommendation** — Trakt “Not interested”; drops it from future picks  
 
-See also Help → Recommended movies for the shared workflow (the list is cached for the admin Trakt read-cache TTL; watched/list tags come from the same local title state as My / Latest).
+See also Help → Recommended movies for the shared workflow. The list is refreshed in the background on the admin Trakt read-cache interval (default every 2 hours). Opening this page uses that copy and calls Trakt only when it is older than that interval, or when you click **Refresh**. Watched/list tags come from the same local title state as My / Latest.

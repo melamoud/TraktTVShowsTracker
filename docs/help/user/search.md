@@ -12,7 +12,7 @@ Use **Search** in the top navigation to find movies and shows in Trakt’s datab
 
 Exact title matches are listed before broader fuzzy hits. Actor search uses that person’s Trakt **cast** filmography (newest first; crew credits are skipped). Title + actor together keeps only that actor’s titles whose name matches the title box.
 
-Trakt search results are cached locally for the admin **Trakt read cache** TTL (default 2 hours), same as My / Recs — browser **Back** reuses that cache instead of calling Trakt again. **Refresh from Trakt** on the Search page forces a new pull. Hide-watched / lists / year / genre still apply locally on each view. Shown watched and listed titles are dimmed.
+Trakt search results are cached locally for the admin **Trakt read cache** TTL (default 2 hours). A repeated search and browser **Back** reuse that cache. A new query still calls Trakt; this page is not prefetched. **Refresh from Trakt** on the Search page forces a new pull. Hide-watched / lists / year / genre still apply locally on each view. Shown watched and listed titles are dimmed.
 
 You can start an actor search from:
 

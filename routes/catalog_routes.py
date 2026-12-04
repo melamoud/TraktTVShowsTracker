@@ -29,6 +29,7 @@ from services.sync_jobs import (
     refresh_catalog_newest,
     set_list_membership,
     sync_catalog,
+    providers_are_fresh,
     sync_providers_for_media,
 )
 from services.user_media_sync import ensure_user_media_fresh
@@ -819,7 +820,9 @@ def _recommendations_page_data(media_type: str) -> dict:
         provider_fetches = 0
         for r in rows_all:
             media = r['media']
-            if not media.providers and provider_fetches < 40 and media.tmdb_id:
+            # Skip titles checked inside the read-cache window, including ones
+            # with no streaming offers. The background job refills this.
+            if provider_fetches < 40 and not providers_are_fresh(media):
                 sync_providers_for_media(media)
                 provider_fetches += 1
                 db.session.refresh(media)

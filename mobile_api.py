@@ -1221,7 +1221,7 @@ def api_admin_scheduler():
     config = raw.get('config')
     status = {'config': _scheduler_config_dict(config)}
     status['running'] = bool(raw.get('running'))
-    for job_id in ('catalog_sync', 'media_alerts'):
+    for job_id in ('catalog_sync', 'media_alerts', 'screen_cache'):
         job = raw.get(job_id)
         status[job_id] = {
             'exists': bool(job.get('exists')) if isinstance(job, dict) else False,
