@@ -941,12 +941,13 @@ def _latest_visible_rows(
     Watched, lists, genres, and match filters still run on that smaller set.
     """
     from sqlalchemy import or_
+    from sqlalchemy.orm import selectinload
 
     from services.catalog_badges import limit_to_marker_timestamp
     from services.streaming_matcher import media_passes_discovery_year
 
     cached_total = feed_count(media_type)
-    query = _latest_feed_query(media_type)
+    query = _latest_feed_query(media_type).options(selectinload(CachedMedia.providers))
     if min_year is not None:
         # Keep unknown year (NULL) for stubs; drop clearly-old years in SQL.
         query = query.filter(or_(
@@ -1085,7 +1086,6 @@ def _latest_page_data(media_type: str) -> dict:
             db.session.rollback()
             current_app.logger.warning('Not-interested sync before Latest failed: %s', exc)
 
-    from services.sync_jobs import enrich_media_list_for_display
     from services.tmdb_client import is_configured as tmdb_is_configured
 
     rows_all, filter_stats = _latest_visible_rows(
@@ -1150,13 +1150,14 @@ def _latest_page_data(media_type: str) -> dict:
     rows = rows_all[(page - 1) * per_page: page * per_page]
     has_more_older = catalog_has_more_older(media_type)
 
-    # Posters only when missing; skip TMDB streaming lookups on the list (detail page).
+    # Render from SQLite. A missing runtime or a remote poster must not
+    # trigger a Trakt summary on this click — that was several seconds even
+    # when the catalog cache itself was fresh. The catalog job fills stubs.
     try:
         import json
         from services.availability import attach_availability
         from services.streaming_matcher import split_providers_for_user
 
-        enrich_media_list_for_display([r['media'] for r in rows], max_fetches=8)
         for r in rows:
             media = r['media']
             try:

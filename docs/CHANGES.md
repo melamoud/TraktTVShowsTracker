@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-04 — Latest opens without another Trakt detail fetch
+
+- Opening Latest was still waiting several seconds after the list cache was already fresh, because a missing runtime (common on shows) triggered a new Trakt summary for the visible cards
+- The page now renders the stored title and poster URL. Trakt is not called again just to fill runtime or download the poster file
+- Updated [Latest movies](help/user/latest_movies.md)
+
 ## 2026-12-04 — Nav screens refresh in the background
 
 - A screen-cache job reloads Latest, Recommendations, list membership, hidden titles, and the calendar on the admin **Trakt read cache** interval (default every 2 hours; set it to 24 for daily)

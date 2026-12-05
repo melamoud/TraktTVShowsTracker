@@ -37,7 +37,7 @@ This is **not** the public release / “coming soon” calendar.
 ## How sync works
 
 1. **First time** / **Refresh**: light pagination probe (`limit=100`, no extended), then **one newest** Trakt `/updates` page with `extended=full` (genres/overview for Matches-only).  
-2. **Later visits**: uses your local catalog cache. A background job reloads the newest page on the admin **Trakt read cache** interval (default every 2 hours). Opening the page refreshes from Trakt only when that copy is older than the interval.  
+2. **Later visits**: uses your local catalog cache. A background job reloads the newest page on the admin **Trakt read cache** interval (default every 2 hours). Opening the page refreshes from Trakt only when that copy is older than the interval. It does not call Trakt again to fill runtime or download poster files; a poster URL already stored on the title is shown as-is.  
 3. **Older pages**: loaded **only** when you click **Load older Trakt page** — never invent empty UI pages.  
 4. **Hide watched**: uses the same local watched/wishlist cache as My pages (hourly catalog job, **Set lists**, or **Refresh from Trakt** — not on every click).  
 

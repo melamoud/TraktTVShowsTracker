@@ -105,6 +105,32 @@ def test_list_membership_sync_stops_on_429(app, user):
         seed.assert_not_called()
 
 
+def test_display_enrich_does_not_refetch_when_runtime_is_missing(app):
+    """A title with overview and a poster must not hit Trakt just because runtime is empty."""
+    from models import CachedMedia, db
+    from services.sync_jobs import enrich_media_details_for_display
+
+    with app.app_context():
+        media = CachedMedia(
+            media_type='show',
+            trakt_id=999001,
+            title='Has details',
+            overview='A show.',
+            genres_json='["drama"]',
+            country='us',
+            poster_url='https://media.trakt.tv/shows/1/poster.webp',
+            runtime=None,
+        )
+        db.session.add(media)
+        db.session.commit()
+        with patch('services.sync_jobs.trakt_client.fetch_media_summary') as fetch, \
+             patch('services.sync_jobs._ensure_local_poster') as poster:
+            ok = enrich_media_details_for_display(media, localize_posters=False)
+        assert ok is True
+        fetch.assert_not_called()
+        poster.assert_not_called()
+
+
 def test_ensure_media_cached_stops_on_429(app):
     """Title backfill must not walk the rest of the id list after a 429."""
     from services.sync_jobs import ensure_media_cached

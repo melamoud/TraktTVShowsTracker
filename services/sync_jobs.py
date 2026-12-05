@@ -144,9 +144,17 @@ def ensure_local_poster(media: CachedMedia) -> bool:
     return True
 
 
-def enrich_media_details_for_display(media: CachedMedia) -> bool:
+def enrich_media_details_for_display(
+    media: CachedMedia,
+    *,
+    localize_posters: bool = True,
+) -> bool:
     """
     Ensure overview/genres/poster exist (Trakt summary + local poster cache).
+
+    Missing runtime is normal (Trakt often omits it) and must not trigger
+    another summary fetch. ``localize_posters=False`` skips image downloads
+    so a list page can render the poster URL it already has.
 
     Returns False when Trakt rate-limits (429) so callers can stop early.
     """
@@ -165,8 +173,6 @@ def enrich_media_details_for_display(media: CachedMedia) -> bool:
         or media.genres_json in (None, '', '[]')
         or not media.country
         or not media.poster_url
-        or not is_local_poster_url(media.poster_url)
-        or not media.runtime
     )
     if needs_summary:
         try:
@@ -187,10 +193,10 @@ def enrich_media_details_for_display(media: CachedMedia) -> bool:
             if getattr(exc, 'status_code', None) == 429 or '429' in str(exc):
                 return False
 
-    if media.poster_url and not is_local_poster_url(media.poster_url):
+    if localize_posters and media.poster_url and not is_local_poster_url(media.poster_url):
         _ensure_local_poster(media, media.poster_url)
 
-    if not media.poster_url and media.tmdb_id:
+    if localize_posters and not media.poster_url and media.tmdb_id:
         try:
             from services.tmdb_client import get_poster_for_tmdb_id, is_configured
             if is_configured():
@@ -205,6 +211,8 @@ def enrich_media_details_for_display(media: CachedMedia) -> bool:
 def enrich_media_list_for_display(
     items: list[CachedMedia],
     max_fetches: int = 25,
+    *,
+    localize_posters: bool = True,
 ) -> list[CachedMedia]:
     """
     Fill overview/genres/poster for a visible catalog page.
@@ -216,12 +224,14 @@ def enrich_media_list_for_display(
 
     fetches = 0
     for media in items:
+        # Remote poster URLs are already displayable. Do not spend a Trakt
+        # call, or this request, on a title that only lacks runtime or a
+        # local image file.
         needs = (
             not media.overview
             or media.genres_json in (None, '', '[]')
             or not media.country
             or not media.poster_url
-            or not is_local_poster_url(media.poster_url)
         )
         if not needs:
             continue
@@ -234,7 +244,7 @@ def enrich_media_list_for_display(
                     pass
             continue
         fetches += 1
-        ok = enrich_media_details_for_display(media)
+        ok = enrich_media_details_for_display(media, localize_posters=localize_posters)
         if not ok:
             logger.warning('Stopping list enrich early (Trakt rate limit)')
             break
