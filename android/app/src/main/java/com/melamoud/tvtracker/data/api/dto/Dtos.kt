@@ -98,6 +98,11 @@ data class CardMatchDto(
     val keywords: List<String> = emptyList(),
 )
 
+data class RatingChipDto(
+    val text: String? = null,
+    val kind: String? = null,
+)
+
 data class MediaItemDto(
     @SerializedName("media_type") val mediaType: String? = null,
     @SerializedName("trakt_id") val traktId: Int = 0,
@@ -137,6 +142,9 @@ data class MediaItemDto(
     val slug: String? = null,
     val network: String? = null,
     val runtime: Int? = null,
+    @SerializedName("trakt_rating") val traktRating: Double? = null,
+    @SerializedName("trakt_votes") val traktVotes: Int? = null,
+    val ratings: List<RatingChipDto>? = null,
     @SerializedName("is_marker") val isMarker: Boolean = false,
     @SerializedName("older_than_marker") val olderThanMarker: Boolean = false,
     val match: CardMatchDto? = null,

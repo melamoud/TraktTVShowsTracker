@@ -145,6 +145,7 @@ page={{ page_n if page_n is not none else page }}&type={{ type_v if type_v is no
             {% if m.network %}{% if m.released_at %} · {% endif %}Network: {{ m.network }}{% endif %}
             {% if m.runtime %}{% if m.released_at or m.network %} · {% endif %}{{ m.runtime }} min{% endif %}
           </div>
+          {% include '_trakt_rating.html' %}
           {% if m.overview %}
             <div class="row-overview">{{ m.overview[:320] }}{% if m.overview|length > 320 %}…{% endif %}</div>
           {% else %}

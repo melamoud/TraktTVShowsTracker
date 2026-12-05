@@ -44,6 +44,29 @@ def test_latest_defaults_to_matches_when_prefs_set(app, client, user):
     assert 'Comedy Skip' not in html
 
 
+def test_latest_card_shows_trakt_community_rating(app, client, user):
+    """The community score sits on the card when Trakt sent votes."""
+    with app.app_context():
+        movie = _add_movie('Rated Hit', 77, datetime(2026, 12, 3), genres=['Drama'])
+        movie.trakt_rating = 4.5
+        movie.trakt_votes = 262
+        movie.ratings_json = '{"imdb":"3.3"}'
+        db.session.add(movie)
+        db.session.commit()
+
+    login_client(client, app, user)
+    with patch('routes.catalog_routes.feed_count', return_value=1), patch(
+        'routes.catalog_routes.ensure_catalog_through_marker'
+    ), patch('routes.catalog_routes.catalog_has_more_older', return_value=False), patch(
+        'services.sync_jobs.enrich_media_list_for_display'
+    ):
+        resp = client.get('/latest/movies?match_only=0')
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert '★ 45%' in html
+    assert 'IMDb 3.3' in html
+
+
 def test_latest_show_all_includes_non_matches(app, client, user):
     """match_only=0 shows the full feed."""
     with app.app_context():

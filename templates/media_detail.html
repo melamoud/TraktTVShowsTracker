@@ -21,6 +21,7 @@
       {% if m.network %} · Network / channel: {{ m.network }}{% endif %}
       {% if m.runtime %} · Runtime: {{ m.runtime }} min{% endif %}
     </div>
+    {% include '_trakt_rating.html' %}
 
     {% if genres %}
       <div class="tags" style="margin-top:.75rem;">

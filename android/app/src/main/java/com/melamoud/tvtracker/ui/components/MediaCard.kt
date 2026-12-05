@@ -102,6 +102,15 @@ fun MediaCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                ratingLine(item)?.let { label ->
+                    Text(
+                        label,
+                        color = AccentGold,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val meta = buildList {
                     if (item.onWatchlist) add("Watchlist")
                     if (item.listNames.isNotEmpty()) add(item.listNames.joinToString(", "))
@@ -349,6 +358,16 @@ private fun nextEpisodeLine(item: MediaItemDto): String? {
         if (!title.isNullOrBlank()) append(" — ").append(title)
         if (day != null) append(" · ").append(day)
     }
+}
+
+fun ratingLine(item: MediaItemDto): String? {
+    val chips = item.ratings?.mapNotNull { it.text?.takeIf { text -> text.isNotBlank() } }.orEmpty()
+    if (chips.isNotEmpty()) return chips.joinToString("   ")
+    val rating = item.traktRating
+    val votes = item.traktVotes
+    if (rating == null || votes == null || votes <= 0) return null
+    val pct = kotlin.math.round(rating * 10.0).toInt()
+    return "★ $pct%"
 }
 
 private fun newestAiredLine(item: MediaItemDto): String? {

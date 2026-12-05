@@ -144,6 +144,16 @@ def serialize_media_item(row: dict, media_type: str | None = None) -> dict:
         'slug': media.slug if media else None,
         'network': media.network if media else None,
         'runtime': media.runtime if media else None,
+        'trakt_rating': (
+            float(media.trakt_rating) if media and media.trakt_rating is not None else None
+        ),
+        'trakt_votes': (
+            int(media.trakt_votes) if media and media.trakt_votes is not None else None
+        ),
+        'ratings': [
+            {'text': bit['text'], 'kind': bit['kind']}
+            for bit in (media.rating_bits if media else [])
+        ],
         'is_marker': bool(row.get('is_marker')),
         'older_than_marker': bool(row.get('older_than_marker')),
         'match': {

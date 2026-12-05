@@ -57,6 +57,7 @@ import com.melamoud.tvtracker.ui.components.RateDialog
 import com.melamoud.tvtracker.ui.components.ReloadOnResume
 import com.melamoud.tvtracker.ui.components.ServerRefreshBox
 import com.melamoud.tvtracker.ui.components.ServiceLinksLine
+import com.melamoud.tvtracker.ui.components.ratingLine
 import com.melamoud.tvtracker.ui.theme.AccentGold
 import com.melamoud.tvtracker.ui.theme.Ok
 import com.melamoud.tvtracker.ui.theme.Primary
@@ -253,6 +254,9 @@ private fun DetailHero(item: MediaItemDto, detail: MediaDetailResponse, baseUrl:
             }
             if (meta.isNotEmpty()) {
                 Text(meta.joinToString(" · "), color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            }
+            ratingLine(item)?.let { label ->
+                Text(label, color = AccentGold, style = MaterialTheme.typography.bodySmall)
             }
             if (item.genres.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

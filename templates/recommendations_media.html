@@ -176,6 +176,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           {% if m.runtime %} · {{ m.runtime }} min{% endif %}
           {% if m.released_at %} · Released: {{ m.released_at|local_date }}{% endif %}
         </div>
+        {% include '_trakt_rating.html' %}
         {% if m.overview %}
           <div class="row-overview">{{ m.overview[:320] }}{% if m.overview|length > 320 %}…{% endif %}</div>
         {% else %}

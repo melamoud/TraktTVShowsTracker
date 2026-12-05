@@ -2,6 +2,7 @@
 SQLAlchemy models for TraktTV Shows Tracker.
 """
 
+import json
 from datetime import datetime
 
 from flask_login import UserMixin
@@ -222,9 +223,50 @@ class CachedMedia(db.Model):
     feed_source = db.Column(db.String(32), index=True)  # release_calendar | updates | watchlist
     cast_fetched_at = db.Column(db.DateTime)  # when MediaCastMember rows were last synced
     provider_checked_at = db.Column(db.DateTime)  # last TMDB watch-provider refresh
+    # Trakt community score (0–10) and vote count from extended=full payloads.
+    trakt_rating = db.Column(db.Float)
+    trakt_votes = db.Column(db.Integer)
+    # IMDb score from /ratings?extended=all. Trakt's own percent is trakt_rating.
+    ratings_json = db.Column(db.Text)
+    ratings_fetched_at = db.Column(db.DateTime)
     first_seen_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     raw_json = db.Column(db.Text)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def trakt_rating_label(self) -> str | None:
+        """Star plus Trakt percent, e.g. ``★ 76%``. Hidden when nobody has voted."""
+        if self.trakt_rating is None or not self.trakt_votes:
+            return None
+        pct = int(round(float(self.trakt_rating) * 10))
+        return f'★ {pct}%'
+
+    @property
+    def rating_bits(self) -> list[dict]:
+        """Scores to show on a card. Empty when this title has none yet."""
+        bits: list[dict] = []
+        if self.trakt_rating_label:
+            votes = f'{int(self.trakt_votes):,} votes'
+            bits.append({
+                'kind': 'trakt',
+                'text': self.trakt_rating_label,
+                'title': f'Trakt rating, {votes}',
+            })
+        extra = {}
+        if self.ratings_json:
+            try:
+                parsed = json.loads(self.ratings_json)
+                if isinstance(parsed, dict):
+                    extra = parsed
+            except (TypeError, json.JSONDecodeError):
+                extra = {}
+        if extra.get('imdb') is not None:
+            bits.append({
+                'kind': 'imdb',
+                'text': f"IMDb {extra['imdb']}",
+                'title': 'IMDb',
+            })
+        return bits
 
 
 class CachedPerson(db.Model):

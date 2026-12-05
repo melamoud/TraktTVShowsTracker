@@ -205,6 +205,7 @@ def enrich_media_details_for_display(
                     _ensure_local_poster(media, url)
         except Exception as exc:
             logger.warning('Detail enrich TMDB poster failed for %s: %s', media.trakt_id, exc)
+    attach_external_ratings([media], max_fetches=1)
     return True
 
 
@@ -248,7 +249,112 @@ def enrich_media_list_for_display(
         if not ok:
             logger.warning('Stopping list enrich early (Trakt rate limit)')
             break
+    attach_external_ratings(items, max_fetches=max_fetches)
     return items
+
+
+def _score_text(value, places: int) -> str:
+    num = round(float(value), places)
+    return f'{num:.{places}f}'.rstrip('0').rstrip('.')
+
+
+def _apply_external_ratings(row: CachedMedia, data: dict | None) -> None:
+    """Keep the IMDb score from a ratings payload. Other sources are ignored.
+
+    Trakt's own score in that payload updates the star percent. A title with
+    no IMDb score stores an empty object so the page does not ask again.
+    """
+    data = data if isinstance(data, dict) else {}
+    trakt = data.get('trakt') if isinstance(data.get('trakt'), dict) else None
+    if trakt and trakt.get('rating') is not None:
+        _apply_community_rating(row, trakt)
+    compact: dict = {}
+    imdb = data.get('imdb') if isinstance(data.get('imdb'), dict) else None
+    if imdb and imdb.get('rating') is not None:
+        compact['imdb'] = _score_text(imdb['rating'], 1)
+    row.ratings_json = json.dumps(compact, separators=(',', ':'))
+    row.ratings_fetched_at = datetime.utcnow()
+
+
+def attach_external_ratings(items: list[CachedMedia], max_fetches: int = 25) -> bool:
+    """Fill official scores for the cards on this page. Skipped under tests.
+
+    Returns False when Trakt rate-limits so the caller can stop.
+    """
+    from flask import current_app
+
+    if current_app.config.get('TESTING'):
+        return True
+    pending = [
+        media for media in items
+        if media is not None and not media.ratings_fetched_at
+    ][:max(0, max_fetches)]
+    if not pending:
+        return True
+    app = current_app._get_current_object()
+
+    def _load(media: CachedMedia):
+        with app.app_context():
+            try:
+                data = trakt_client.api_request(
+                    'GET',
+                    f'/{media.media_type}s/{media.trakt_id}/ratings',
+                    params={'extended': 'all'},
+                )
+                return media.id, data, None
+            except Exception as exc:
+                return media.id, None, exc
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    limited = False
+    by_id = {media.id: media for media in pending}
+    workers = min(5, len(pending))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for media_id, data, exc in pool.map(_load, pending):
+            row = by_id.get(media_id)
+            if row is None:
+                continue
+            if exc is not None:
+                status = getattr(exc, 'status_code', None)
+                if status == 429 or '429' in str(exc):
+                    limited = True
+                    continue
+                if status == 404:
+                    _apply_external_ratings(row, {})
+                else:
+                    logger.warning(
+                        'Ratings fetch failed for %s %s: %s',
+                        row.media_type, row.trakt_id, exc,
+                    )
+                continue
+            _apply_external_ratings(row, data if isinstance(data, dict) else {})
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.warning('Could not store external ratings')
+        return not limited
+    return not limited
+
+
+def _apply_community_rating(row: CachedMedia, entity: dict) -> None:
+    """Copy Trakt's community score when the payload includes it.
+
+    A later stub that omits ``rating`` must not wipe a score we already stored.
+    """
+    if not isinstance(entity, dict) or entity.get('rating') is None:
+        return
+    try:
+        row.trakt_rating = round(float(entity['rating']), 3)
+    except (TypeError, ValueError):
+        return
+    if entity.get('votes') is None:
+        return
+    try:
+        row.trakt_votes = int(entity['votes'])
+    except (TypeError, ValueError):
+        pass
 
 
 def upsert_cached_media(
@@ -283,6 +389,7 @@ def upsert_cached_media(
     if entity.get('genres') is not None:
         row.genres_json = json.dumps(entity.get('genres') or [])
     row.imdb_id = ids.get('imdb') or row.imdb_id
+    _apply_community_rating(row, entity)
     row.tmdb_id = ids.get('tmdb') or row.tmdb_id
     row.tvdb_id = ids.get('tvdb') or row.tvdb_id
     row.trailer_url = entity.get('trailer') or row.trailer_url

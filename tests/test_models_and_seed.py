@@ -96,3 +96,50 @@ def test_preference_match_ignores_streaming(app, user):
         result = match_preferences(media, u)
         assert result['matched'] is False
         assert result['streaming'] == []
+
+
+def test_upsert_stores_trakt_community_rating(app):
+    """A full Trakt payload keeps the community score, and a stub does not clear it."""
+    from services.sync_jobs import upsert_cached_media
+
+    with app.app_context():
+        row = upsert_cached_media('movie', {
+            'title': 'Tuner',
+            'year': 2025,
+            'rating': 7.602,
+            'votes': 5716,
+            'ids': {'trakt': 88001, 'slug': 'tuner'},
+        })
+        db.session.commit()
+        assert row.trakt_rating_label == '★ 76%'
+
+        again = upsert_cached_media('movie', {
+            'title': 'Tuner',
+            'ids': {'trakt': 88001},
+        })
+        db.session.commit()
+        assert again.trakt_rating == row.trakt_rating
+        assert again.trakt_votes == 5716
+        assert again.trakt_rating_label == '★ 76%'
+
+
+def test_external_ratings_keep_imdb_score(app):
+    """The ratings payload keeps the IMDb score next to the Trakt star."""
+    from services.sync_jobs import _apply_external_ratings, upsert_cached_media
+
+    with app.app_context():
+        row = upsert_cached_media('movie', {
+            'title': 'Tron Legacy',
+            'year': 2010,
+            'ids': {'trakt': 88002, 'slug': 'tron-legacy-2010'},
+        })
+        _apply_external_ratings(row, {
+            'trakt': {'rating': 7.1811, 'votes': 18447},
+            'imdb': {'rating': 6.8},
+            'rotten_tomatoes': {'rating': 51, 'user_rating': 64},
+            'letterboxd': {'rating': 3.26},
+        })
+        db.session.commit()
+        texts = [bit['text'] for bit in row.rating_bits]
+        assert texts == ['★ 72%', 'IMDb 6.8']
+        assert row.rating_bits[0]['title'] == 'Trakt rating, 18,447 votes'

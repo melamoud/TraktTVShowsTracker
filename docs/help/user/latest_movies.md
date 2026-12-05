@@ -54,7 +54,7 @@ Trakt’s `/updates` API **cannot** filter by genre/keyword server-side. Matches
 - **Hiding not interested** on by default (titles you hid from Trakt recommendations)  
 - Preference highlights (genres/keywords only), **Set lists…** / watched, **Rate…** / **Favorite**, review marker (set / clear), **Found on…**, **Hide recommendation**  
 - Open a title for the full page; **← Back** returns here (not always to another Latest view)  
-- Poster, description, country, genres
+- Poster, description, country, genres, and scores when known: a star with the Trakt percent, and the IMDb score. A title with neither does not get a blank line
 - **Favorite actors** — when this title’s saved cast includes someone you starred, their names appear under the **Match** line (purple). No extra line when none of them are in the cast. Cast is saved when you open the title, or when a favorite-actor check has already stored it  
 - **Streaming:** read-only TMDB/JustWatch list (needs free `TMDB_API_KEY`)  
 - **Hide recommendation:** sends Trakt a “Not interested” for this title; it disappears from future Trakt recommendations, and from Latest while **Hiding not interested** is on  

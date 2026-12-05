@@ -1,5 +1,18 @@
 # Changes log
 
+## 2026-12-04 — Rating sources on the card (1.0.39)
+
+- The Trakt score is a star and a percent. The vote count stays in the tooltip
+- The same line adds the IMDb score when Trakt has one. A title with neither score does not get a blank line
+- IMDb loads the first time a title is on a Latest, Search, Recommendations, or My list page, then stays stored
+- Updated [Latest movies](help/user/latest_movies.md) and [Android app](help/user/android.md)
+
+## 2026-12-04 — Trakt community rating on cards (1.0.38)
+
+- Cards and the title page show Trakt’s community score as a percent plus the vote count, the same score as the Trakt title page. A title with no votes does not get a blank line
+- Existing catalog rows are filled once from the Trakt payload already stored (`scripts/fill_trakt_ratings.py`). New Latest, Search, and Recommended titles keep the score when Trakt sends it
+- Updated [Latest movies](help/user/latest_movies.md) and [Android app](help/user/android.md)
+
 ## 2026-12-04 — List pages build only the current page of cards
 
 - Latest, Recommendations, and Search still scan the filtered list for the total and the page count, then build cards only for the page on screen (10, 50, or 100, or 20 on Search)

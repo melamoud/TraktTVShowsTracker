@@ -229,6 +229,22 @@ def _ensure_schema(app):
                 cm_alters.append(
                     'ALTER TABLE cached_media ADD COLUMN country VARCHAR(8)'
                 )
+            if 'trakt_rating' not in cols:
+                cm_alters.append(
+                    'ALTER TABLE cached_media ADD COLUMN trakt_rating FLOAT'
+                )
+            if 'trakt_votes' not in cols:
+                cm_alters.append(
+                    'ALTER TABLE cached_media ADD COLUMN trakt_votes INTEGER'
+                )
+            if 'ratings_json' not in cols:
+                cm_alters.append(
+                    'ALTER TABLE cached_media ADD COLUMN ratings_json TEXT'
+                )
+            if 'ratings_fetched_at' not in cols:
+                cm_alters.append(
+                    'ALTER TABLE cached_media ADD COLUMN ratings_fetched_at DATETIME'
+                )
             with db.engine.begin() as conn:
                 for stmt in cm_alters:
                     conn.execute(text(stmt))

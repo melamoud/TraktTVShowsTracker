@@ -19,7 +19,7 @@ Action buttons on a card (and on the title page, and a season’s **Mark season 
 
 ## Filter bars
 
-The filter toolbar on each list is compact: **Filter titles…** updates the list as you type (the whole list, not only the page on screen). The most-used choices stay on the main row, and the rest are under a **More** button. The badge on **More** shows how many extra filters are active. Tapping it opens a bottom sheet with year range, genre chips, per-page size, and the **Refresh Trakt** action. Cards and the title page show the country name when Trakt has one. **Hide these countries** is in Preferences, same as hide genres. Each screen puts the choices you use most often in the main row.
+The filter toolbar on each list is compact: **Filter titles…** updates the list as you type (the whole list, not only the page on screen). The most-used choices stay on the main row, and the rest are under a **More** button. The badge on **More** shows how many extra filters are active. Tapping it opens a bottom sheet with year range, genre chips, per-page size, and the **Refresh Trakt** action. Cards and the title page show the country name when Trakt has one, a star with the Trakt percent, and the IMDb score when Trakt has it. **Hide these countries** is in Preferences, same as hide genres. Each screen puts the choices you use most often in the main row.
 
 ## Pagination
 

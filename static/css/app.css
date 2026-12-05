@@ -394,6 +394,24 @@ button.pill-btn.on { color: #041210; background: var(--accent); border-color: va
 }
 .meta { color: var(--muted); font-size: .92rem; line-height: 1.45; }
 .meta.fav-actors { color: var(--match); }
+.meta.trakt-rating {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.55rem;
+  align-items: center;
+  color: #f0b429;
+}
+.meta.trakt-rating .rate-imdb {
+  color: #111;
+  background: #f5c518;
+  font-weight: 800;
+  font-size: 0.72rem;
+  padding: 0 0.28rem;
+  border-radius: 2px;
+}
+.meta.trakt-rating .rate-rt,
+.meta.trakt-rating .rate-rt_user,
+.meta.trakt-rating .rate-letterboxd { color: #e8e8e8; }
 
 /* Home hub links: title + blurb side-by-side (not the poster grid). */
 .media-row.home-nav {

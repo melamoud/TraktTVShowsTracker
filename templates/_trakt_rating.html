@@ -1,0 +1,8 @@
+{# Trakt star and IMDb. Nothing when this title has neither score. #}
+{% if m and m.rating_bits %}
+<div class="meta trakt-rating">
+  {% for bit in m.rating_bits %}
+  <span class="rate-{{ bit.kind }}" title="{{ bit.title }}">{{ bit.text }}</span>
+  {% endfor %}
+</div>
+{% endif %}
