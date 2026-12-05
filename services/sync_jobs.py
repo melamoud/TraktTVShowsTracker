@@ -285,30 +285,37 @@ def attach_external_ratings(items: list[CachedMedia], max_fetches: int = 25) -> 
 
     if current_app.config.get('TESTING'):
         return True
-    pending = [
-        media for media in items
-        if media is not None and not media.ratings_fetched_at
-    ][:max(0, max_fetches)]
+    pending: list[tuple[int, str, int]] = []
+    by_id: dict[int, CachedMedia] = {}
+    for media in items:
+        if media is None or not getattr(media, 'id', None) or media.ratings_fetched_at:
+            continue
+        if media.id in by_id:
+            continue
+        by_id[media.id] = media
+        pending.append((media.id, media.media_type, int(media.trakt_id)))
+        if len(pending) >= max(0, max_fetches):
+            break
     if not pending:
         return True
     app = current_app._get_current_object()
 
-    def _load(media: CachedMedia):
+    def _load(job: tuple[int, str, int]):
+        media_id, media_type, trakt_id = job
         with app.app_context():
             try:
                 data = trakt_client.api_request(
                     'GET',
-                    f'/{media.media_type}s/{media.trakt_id}/ratings',
+                    f'/{media_type}s/{trakt_id}/ratings',
                     params={'extended': 'all'},
                 )
-                return media.id, data, None
+                return media_id, data, None
             except Exception as exc:
-                return media.id, None, exc
+                return media_id, None, exc
 
     from concurrent.futures import ThreadPoolExecutor
 
     limited = False
-    by_id = {media.id: media for media in pending}
     workers = min(5, len(pending))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for media_id, data, exc in pool.map(_load, pending):

@@ -200,30 +200,32 @@ def ensure_cast_for_page(medias) -> None:
 
     if current_app.config.get('TESTING'):
         return
-    pending = []
-    seen: set[int] = set()
+    pending: list[tuple[int, str, int]] = []
+    by_id: dict[int, CachedMedia] = {}
     for media in medias or []:
         if media is None or not getattr(media, 'id', None):
             continue
-        if media.cast_fetched_at or media.id in seen:
+        if media.cast_fetched_at or media.id in by_id:
             continue
-        seen.add(media.id)
-        pending.append(media)
+        by_id[media.id] = media
+        # Plain values only. The ORM row belongs to this request's session,
+        # and a worker thread must not touch it.
+        pending.append((media.id, media.media_type, int(media.trakt_id)))
     if not pending:
         return
     app = current_app._get_current_object()
 
-    def _load(media: CachedMedia):
+    def _load(job: tuple[int, str, int]):
+        media_id, media_type, trakt_id = job
         with app.app_context():
             try:
-                data = trakt_client.fetch_media_people(media.media_type, media.trakt_id)
-                return media.id, data if isinstance(data, dict) else {}, None
+                data = trakt_client.fetch_media_people(media_type, trakt_id)
+                return media_id, data if isinstance(data, dict) else {}, None
             except Exception as exc:
-                return media.id, None, exc
+                return media_id, None, exc
 
     from concurrent.futures import ThreadPoolExecutor
 
-    by_id = {media.id: media for media in pending}
     workers = min(5, len(pending))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for media_id, data, exc in pool.map(_load, pending):

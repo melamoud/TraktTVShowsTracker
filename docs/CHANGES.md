@@ -4,6 +4,7 @@
 
 - Latest, Recommendations, Search, My movies/shows, and Alerts download cast for a title on the current page when it is not already saved, then show favorite-actor names from that cast
 - Titles that already have cast are not fetched again
+- The Trakt calls for that page no longer touch the database from a background thread, so Recommendations does not error while cast is saved
 - Updated [Latest movies](help/user/latest_movies.md), [Recommended movies](help/user/recommended_movies.md), [Search](help/user/search.md), [My movies](help/user/my_movies.md), and [Preferences](help/user/preferences.md)
 
 ## 2026-12-04 — Rating sources on the card (1.0.39)
