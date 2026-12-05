@@ -963,10 +963,172 @@ document.addEventListener('click', function (ev) {
   showPageLoading(link.getAttribute('data-loading-message') || 'Refreshing…');
 });
 
+function openLogDialog(opts) {
+  opts = opts || {};
+  const mediaType = opts.mediaType;
+  const traktId = opts.traktId;
+  const modal = document.getElementById('log-modal');
+  const titleEl = document.getElementById('log-title');
+  const statusEl = document.getElementById('log-status');
+  const hintEl = document.getElementById('log-list-hint');
+  const loadingEl = document.getElementById('log-loading');
+  const errorEl = document.getElementById('log-error');
+  const options = document.getElementById('log-list-options');
+  const applyDefaultsBtn = document.getElementById('log-apply-defaults');
+  const removeAllBtn = document.getElementById('log-remove-all');
+  const watchEl = document.getElementById('log-watched');
+  const watchHint = document.getElementById('log-watch-hint');
+  const ratingEl = document.getElementById('log-rating');
+  const saveBtn = document.getElementById('log-save');
+  const cancelBtn = document.getElementById('log-cancel');
+  if (!modal || !options || !watchEl || !ratingEl || !saveBtn || !cancelBtn) {
+    return Promise.resolve(null);
+  }
+  if (!mediaType || traktId === null || traktId === '') {
+    return Promise.resolve(null);
+  }
+
+  if (titleEl) titleEl.textContent = opts.title ? ('Title: ' + opts.title) : '';
+  if (statusEl) statusEl.textContent = '';
+  if (hintEl) hintEl.textContent = 'Toggle lists and Save to set membership for this title.';
+  if (errorEl) {
+    errorEl.hidden = true;
+    errorEl.textContent = '';
+  }
+  if (loadingEl) loadingEl.hidden = false;
+  if (watchHint) watchHint.hidden = mediaType !== 'show';
+  options.innerHTML = '';
+  watchEl.checked = false;
+  ratingEl.value = opts.rating ? String(opts.rating) : '';
+  saveBtn.disabled = true;
+  if (applyDefaultsBtn) applyDefaultsBtn.disabled = true;
+  if (removeAllBtn) removeAllBtn.disabled = true;
+  modal.hidden = false;
+  document.body.classList.add('modal-open');
+
+  return new Promise(function (resolve) {
+    let settled = false;
+    let defaultIds = [];
+    let listsReady = false;
+
+    function selectedLists() {
+      const checked = options.querySelectorAll('input[name="list_membership"]:checked');
+      const selected = [];
+      checked.forEach(function (el) {
+        if (el.value) selected.push(el.value);
+      });
+      return selected;
+    }
+
+    function cleanup(result) {
+      if (settled) return;
+      settled = true;
+      modal.hidden = true;
+      document.body.classList.remove('modal-open');
+      saveBtn.removeEventListener('click', onSave);
+      cancelBtn.removeEventListener('click', onCancel);
+      if (applyDefaultsBtn) applyDefaultsBtn.removeEventListener('click', onApplyDefaults);
+      if (removeAllBtn) removeAllBtn.removeEventListener('click', onRemoveAll);
+      modal.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    }
+
+    function onSave(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const ratingRaw = ratingEl.value;
+      cleanup({
+        listsReady: listsReady,
+        selected: listsReady ? selectedLists() : null,
+        watched: watchEl.checked,
+        rating: ratingRaw ? Number(ratingRaw) : null,
+      });
+    }
+
+    function onCancel(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      cleanup(null);
+    }
+
+    function onApplyDefaults(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      options.querySelectorAll('input[name="list_membership"]').forEach(function (el) {
+        if (defaultIds.indexOf(el.value) !== -1) el.checked = true;
+      });
+    }
+
+    function onRemoveAll(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!window.confirm('Remove this title from all lists shown here?')) return;
+      options.querySelectorAll('input[name="list_membership"]').forEach(function (el) {
+        el.checked = false;
+      });
+      if (statusEl) statusEl.textContent = 'Not on any list yet';
+      if (hintEl) {
+        hintEl.textContent = 'Not on any list — check lists or Apply my defaults, then Save.';
+      }
+      if (removeAllBtn) removeAllBtn.disabled = true;
+    }
+
+    function onBackdrop(ev) {
+      if (ev.target === modal) cleanup(null);
+    }
+
+    function onKey(ev) {
+      if (ev.key === 'Escape') cleanup(null);
+    }
+
+    saveBtn.addEventListener('click', onSave);
+    cancelBtn.addEventListener('click', onCancel);
+    if (applyDefaultsBtn) applyDefaultsBtn.addEventListener('click', onApplyDefaults);
+    if (removeAllBtn) removeAllBtn.addEventListener('click', onRemoveAll);
+    modal.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+
+    apiGet('/api/lists/membership/' + mediaType + '/' + traktId)
+      .then(function (data) {
+        if (settled) return;
+        if (loadingEl) loadingEl.hidden = true;
+        listsReady = true;
+        defaultIds = (data.defaults || []).map(String);
+        const lists = data.lists || [];
+        renderListsOptions(options, lists, defaultIds);
+        const onNames = lists.filter(function (lst) { return lst.on_list; })
+          .map(function (lst) { return lst.name || lst.id; });
+        if (statusEl) {
+          statusEl.textContent = onNames.length
+            ? ('Currently on: ' + onNames.join(', '))
+            : 'Not on any list yet';
+        }
+        if (hintEl) {
+          hintEl.textContent = onNames.length
+            ? 'Toggle lists and Save to update membership. Use Remove from all lists to clear everything.'
+            : 'Not on any list — check lists or Apply my defaults, then Save.';
+        }
+        if (applyDefaultsBtn) applyDefaultsBtn.disabled = false;
+        if (removeAllBtn) removeAllBtn.disabled = !onNames.length;
+        saveBtn.disabled = false;
+      })
+      .catch(function (err) {
+        if (settled) return;
+        if (loadingEl) loadingEl.hidden = true;
+        if (errorEl) {
+          errorEl.hidden = false;
+          errorEl.textContent = err.message || String(err);
+        }
+        saveBtn.disabled = false;
+      });
+  });
+}
+
 document.addEventListener('click', async function (ev) {
   const btn = ev.target.closest('[data-action]');
   if (!btn) return;
-  if (btn.closest('#found-on-modal') || btn.closest('#lists-modal') || btn.closest('#review-modal')) return;
+  if (btn.closest('#found-on-modal') || btn.closest('#lists-modal') || btn.closest('#review-modal') || btn.closest('#log-modal')) return;
   ev.preventDefault();
 
   const action = btn.getAttribute('data-action');
@@ -980,6 +1142,7 @@ document.addEventListener('click', async function (ev) {
     'marker-prompt-keep',
     'lists-filter',
     'lists-edit',
+    'log',
     'watchlist-add',
     'watchlist-remove',
     'progress-open',
@@ -1269,7 +1432,33 @@ document.addEventListener('click', async function (ev) {
 
   btn.disabled = true;
   try {
-    if (action === 'lists-edit' || action === 'watchlist-add' || action === 'watchlist-remove') {
+    if (action === 'log') {
+      const logged = await openLogDialog({
+        mediaType: mediaType,
+        traktId: traktId,
+        title: ctx.title || '',
+        rating: btn.getAttribute('data-rating') || '',
+      });
+      if (!logged) return;
+      showPageLoading('Saving…');
+      if (logged.listsReady) {
+        const saved = await apiPost('/api/lists/membership/' + mediaType + '/' + traktId, {
+          selected: logged.selected || [],
+        });
+        if (saved && saved.google_reauth_url) {
+          pageReloadPending = true;
+          window.location.href = saved.google_reauth_url;
+          return;
+        }
+      }
+      if (logged.watched) {
+        await apiPost('/api/watched/' + mediaType + '/' + traktId, { action: 'add' });
+      }
+      if (logged.rating) {
+        await apiPost('/api/rating/' + mediaType + '/' + traktId, { rating: logged.rating });
+      }
+      requestReload();
+    } else if (action === 'lists-edit' || action === 'watchlist-add' || action === 'watchlist-remove') {
       const selected = await openListsDialog({
         mode: 'membership',
         mediaType: mediaType,

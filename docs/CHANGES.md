@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-05 — Log a title from Latest and Recommendations
+
+- **Log** on a Latest or Recommended card opens one dialog. Lists use the same checkboxes as **Set lists…**, including **Apply my defaults** and **Remove from all lists**, plus mark watched and a rating. Save stores them together, so the card does not leave after the first action. **Set lists…** itself is unchanged
+- Android **1.0.40** has the same **Log** button on Latest and Recommended cards
+- Updated [Latest movies](help/user/latest_movies.md), [Latest shows](help/user/latest_shows.md), [Recommended movies](help/user/recommended_movies.md), [Recommended shows](help/user/recommended_shows.md), and [Android app](help/user/android.md)
+
 ## 2026-12-05 — List pages save cast for the titles on screen
 
 - Latest, Recommendations, Search, My movies/shows, and Alerts download cast for a title on the current page when it is not already saved, then show favorite-actor names from that cast

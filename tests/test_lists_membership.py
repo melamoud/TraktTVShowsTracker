@@ -510,6 +510,46 @@ def test_lists_membership_post_no_alert_when_already_on_lists(app, client, user)
         assert Notification.query.filter_by(user_id=user, alert_type='list_add').count() == 0
 
 
+def test_log_add_one_list_leaves_the_others(app, client, user):
+    """Log adds the one chosen list and does not remove lists the title is already on."""
+    from models import UserTraktList
+
+    with app.app_context():
+        db.session.add(UserTraktList(
+            user_id=user, list_id='10', name='Maybe later', slug='maybe',
+        ))
+        db.session.add(UserTraktList(
+            user_id=user, list_id='20', name='Keepers', slug='keepers',
+        ))
+        db.session.add(UserListMembership(
+            user_id=user, list_id='10', media_type='movie', trakt_id=42,
+        ))
+        db.session.commit()
+
+    login_client(client, app, user)
+    with patch('routes.catalog_routes.trakt_client.add_to_list') as add_list, \
+         patch('routes.catalog_routes.trakt_client.remove_from_list') as rm_list, \
+         patch('routes.catalog_routes.trakt_client.remove_from_watchlist') as rm_wl, \
+         patch('services.user_media_sync.note_user_media_write'):
+        resp = client.post(
+            '/api/lists/add-one/movie/42',
+            json={'list_id': '20'},
+        )
+    assert resp.status_code == 200
+    assert resp.get_json()['success'] is True
+    add_list.assert_called_once()
+    rm_list.assert_not_called()
+    rm_wl.assert_not_called()
+    with app.app_context():
+        ids = {
+            row.list_id
+            for row in UserListMembership.query.filter_by(
+                user_id=user, media_type='movie', trakt_id=42,
+            ).all()
+        }
+        assert ids == {'10', '20'}
+
+
 def test_watchlist_add_creates_list_add_alert(app, client, user):
     with app.app_context():
         db.session.add(CachedMedia(media_type='movie', trakt_id=9, title='Heat'))

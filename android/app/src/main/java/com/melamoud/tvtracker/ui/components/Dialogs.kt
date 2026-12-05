@@ -398,6 +398,83 @@ fun ListsDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LogDialog(
+    title: String,
+    mediaType: String,
+    currentRating: Int?,
+    lists: List<ListMembershipDto>,
+    defaults: List<String>,
+    onApply: (List<String>, Boolean, Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected by remember(title, lists) {
+        mutableStateOf(lists.filter { it.selected || it.onList }.map { it.id }.toSet())
+    }
+    var markWatched by remember(title) { mutableStateOf(false) }
+    var rating by remember(title, currentRating) { mutableStateOf(currentRating) }
+    var ratingOpen by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (title.isBlank()) "Log" else "Log · $title") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                lists.forEach { lst ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = lst.id in selected,
+                            onCheckedChange = { on ->
+                                selected = if (on) selected + lst.id else selected - lst.id
+                            },
+                        )
+                        Text(lst.name)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = markWatched, onCheckedChange = { markWatched = it })
+                    Text("Mark watched")
+                }
+                if (mediaType == "show") {
+                    Text("Marks the whole show watched.")
+                }
+                ExposedDropdownMenuBox(expanded = ratingOpen, onExpandedChange = { ratingOpen = it }) {
+                    OutlinedTextField(
+                        value = rating?.let { "$it/10" } ?: "No rating",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Rating") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(ratingOpen) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(expanded = ratingOpen, onDismissRequest = { ratingOpen = false }) {
+                        DropdownMenuItem(text = { Text("No rating") }, onClick = {
+                            rating = null
+                            ratingOpen = false
+                        })
+                        (1..10).forEach { score ->
+                            DropdownMenuItem(text = { Text("$score/10") }, onClick = {
+                                rating = score
+                                ratingOpen = false
+                            })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(selected.toList(), markWatched, rating) }) { Text("Save") }
+        },
+        dismissButton = {
+            Column {
+                TextButton(onClick = { selected = defaults.toSet() }) { Text("Apply my defaults") }
+                TextButton(onClick = { selected = emptySet() }) { Text("Remove from all") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
 @Composable
 fun FoundOnDialog(
     selected: List<String>,

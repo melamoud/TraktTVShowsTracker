@@ -42,6 +42,7 @@ data class LatestMediaUiState(
     val countries: List<String> = emptyList(),
     val countryChoices: List<com.melamoud.tvtracker.data.api.dto.CountryChoiceDto> = emptyList(),
     val listsDialog: ListsDialogState? = null,
+    val logDialog: ListsDialogState? = null,
     val foundOnDialog: FoundOnDialogState? = null,
     val rateTarget: MediaItemDto? = null,
     val feedbackTarget: MediaItemDto? = null,
@@ -282,6 +283,33 @@ class LatestMediaViewModel(
     fun favorite(item: MediaItemDto) {
         viewModelScope.launch {
             repo.favorite(mediaType, item.traktId, !item.favorited)
+            reload()
+        }
+    }
+
+    fun openLog(item: MediaItemDto) {
+        viewModelScope.launch {
+            repo.listsGet(mediaType, item.traktId).onSuccess {
+                _state.value = _state.value.copy(
+                    logDialog = ListsDialogState(item, it.lists, it.defaults),
+                )
+            }
+        }
+    }
+
+    fun dismissLog() { _state.value = _state.value.copy(logDialog = null) }
+
+    fun applyLog(selected: List<String>, markWatched: Boolean, rating: Int?) {
+        val dialog = _state.value.logDialog ?: return
+        _state.value = _state.value.copy(logDialog = null)
+        viewModelScope.launch {
+            val mt = dialog.item.mediaType ?: mediaType
+            repo.listsSet(mt, dialog.item.traktId, selected)
+            if (markWatched) {
+                repo.watched(mt, dialog.item.traktId, true)
+                onUnread(repo.alertCounts())
+            }
+            if (rating != null) repo.rating(mt, dialog.item.traktId, rating)
             reload()
         }
     }

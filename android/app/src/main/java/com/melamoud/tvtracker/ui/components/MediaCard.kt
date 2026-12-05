@@ -58,6 +58,7 @@ fun MediaCard(
     foundOnInline: Boolean = false,
     hideRecommendationInline: Boolean = false,
     onPin: () -> Unit,
+    onLog: (() -> Unit)? = null,
     onLists: () -> Unit,
     onFoundOn: () -> Unit,
     onWatched: () -> Unit,
@@ -223,6 +224,13 @@ fun MediaCard(
                             contentPadding = PaddingValues(horizontal = 10.dp),
                             modifier = Modifier.height(32.dp),
                         ) { Text("Progress", color = AccentGold) }
+                    }
+                    if (onLog != null) {
+                        OutlinedButton(
+                            onClick = onLog,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.height(32.dp),
+                        ) { Text("Log", color = Primary) }
                     }
                     if (setListsInline) {
                         OutlinedButton(

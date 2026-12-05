@@ -32,6 +32,7 @@ The recommendation list is refreshed in the background on the admin **Trakt read
 - **Favorite actors** — names under the **Match** line when the cast includes one of yours; no line otherwise. Cast for the titles on this page is downloaded once if it is not already saved  
 - **Plays on your services** — teal highlight for services you own that list the title (needs `TMDB_API_KEY`)  
 - **Found on** / **Found on…** — same local labels as My / Search; **Search** in the picker opens that service for the title  
+- **Log** — the same list checkboxes as **Set lists…** (including **Apply my defaults** and **Remove from all lists**), plus mark watched and a rating. The card stays until you save. **Set lists…** itself is unchanged
 - **Set lists…** — multi-select Wishlist + your Trakt personal lists (hide unused lists under Preferences)  
 - **Rate…** / **Favorite** — same Trakt rating and favorites as on trakt.tv  
 - **Skip** — removes this title from Recommended in this app only. Similar titles can still appear. It does not add a list and does not tell Trakt “Not interested”

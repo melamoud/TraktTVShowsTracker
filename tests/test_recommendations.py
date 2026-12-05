@@ -121,6 +121,8 @@ def test_recommendations_page_renders(app, client, user):
     assert 'Rec Movie Two' not in html
     assert 'drama' in html.lower()
     assert 'Hiding list titles' in html
+    assert 'data-action="log"' in html
+    assert '>Log</button>' in html
 
 
 def test_recommendations_hides_excluded_genre(app, client, user):

@@ -52,6 +52,7 @@ import com.melamoud.tvtracker.ui.components.FilterMenuButton
 import com.melamoud.tvtracker.ui.components.filterByTitle
 import com.melamoud.tvtracker.ui.components.FoundOnDialog
 import com.melamoud.tvtracker.ui.components.ListsDialog
+import com.melamoud.tvtracker.ui.components.LogDialog
 import com.melamoud.tvtracker.ui.components.MediaCard
 import com.melamoud.tvtracker.ui.components.MoreFiltersButton
 import com.melamoud.tvtracker.ui.components.PageJumpDialog
@@ -184,6 +185,7 @@ fun LatestMediaScreen(
                             watchInOverflow = true,
                             hideRecommendationInline = true,
                             onPin = { viewModel.pin(item) },
+                            onLog = { viewModel.openLog(item) },
                             onLists = { viewModel.openLists(item) },
                             onFoundOn = { viewModel.openFoundOn(item) },
                             onWatched = { viewModel.confirmWatch(item) },
@@ -257,6 +259,17 @@ fun LatestMediaScreen(
             save = { viewModel.saveFeedback(item, it) },
             onSaved = viewModel::feedbackSaved,
             onDismiss = viewModel::dismissFeedback,
+        )
+    }
+    state.logDialog?.let { dialog ->
+        LogDialog(
+            title = dialog.item.title,
+            mediaType = dialog.item.mediaType ?: if (isShows) "show" else "movie",
+            currentRating = dialog.item.rating,
+            lists = dialog.lists,
+            defaults = dialog.defaults,
+            onApply = viewModel::applyLog,
+            onDismiss = viewModel::dismissLog,
         )
     }
     state.listsDialog?.let { dialog ->

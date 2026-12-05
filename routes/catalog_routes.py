@@ -113,6 +113,29 @@ def _personal_lists(user) -> list[dict]:
     return lists
 
 
+def _log_list_choices(user) -> list[dict]:
+    """Wishlist plus visible personal lists for the Log dropdown.
+
+    Names come from the local cache. This does not apply Auto-select defaults
+    and does not open Set lists.
+    """
+    from services.streaming_matcher import WATCHLIST_LIST_ID, get_hidden_list_ids
+    from services.trakt_cache import cached_personal_lists
+
+    hidden = set(get_hidden_list_ids(user))
+    choices = [{'id': WATCHLIST_LIST_ID, 'name': 'Wishlist'}]
+    try:
+        personal = cached_personal_lists(user) or []
+    except Exception:
+        personal = []
+    for lst in personal:
+        lid = str((lst or {}).get('id') or '').strip()
+        if not lid or lid in hidden:
+            continue
+        choices.append({'id': lid, 'name': (lst.get('name') or lid)})
+    return choices
+
+
 def _api_fail(log_msg: str, exc: Exception, *, user_message: str = 'Something went wrong. Please try again.', status: int = 400):
     """Log full exception server-side; return a short safe message to the client."""
     current_app.logger.exception('%s: %s', log_msg, exc)
@@ -1015,6 +1038,7 @@ def _recommendations_page_data(media_type: str) -> dict:
         'avail': avail,
         **advanced_context(year, filter_genres, filter_countries),
         'title': 'Recommended Movies' if media_type == 'movie' else 'Recommended Shows',
+        'log_lists': _log_list_choices(current_user),
     }
 
 
@@ -1357,6 +1381,7 @@ def _latest_page_data(media_type: str) -> dict:
         'tmdb_configured': tmdb_is_configured(),
         'streaming_region': current_app.config.get('STREAMING_REGION', 'US'),
         'title': 'Latest Movies' if media_type == 'movie' else 'Latest Shows',
+        'log_lists': _log_list_choices(current_user),
     }
 
 
@@ -1448,6 +1473,64 @@ def media_detail(media_type, trakt_id):
         main_cast_limit=MAIN_CAST_LIMIT,
         back_url=detail_back_url(media_type),
     )
+
+
+@catalog_bp.route('/api/lists/add-one/<media_type>/<int:trakt_id>', methods=['POST'])
+@login_required
+def api_list_add_one(media_type, trakt_id):
+    """Add this title to exactly one list. Other lists are left alone."""
+    if media_type not in ('movie', 'show'):
+        return jsonify({'success': False, 'message': 'Invalid media type'}), 400
+    list_id = str((request.json or {}).get('list_id') or '').strip()
+    if not list_id:
+        return jsonify({'success': False, 'message': 'Choose a list'}), 400
+    try:
+        if list_id == WATCHLIST_LIST_ID:
+            return api_watchlist(media_type, trakt_id)
+        visible = {
+            str(lst.get('id')): (lst.get('name') or list_id)
+            for lst in _log_list_choices(current_user)
+            if str(lst.get('id')) != WATCHLIST_LIST_ID
+        }
+        if list_id not in visible:
+            return jsonify({'success': False, 'message': 'Unknown list'}), 400
+        already = UserListMembership.query.filter_by(
+            user_id=current_user.id,
+            list_id=list_id,
+            media_type=media_type,
+            trakt_id=trakt_id,
+        ).first() is not None
+        if not already:
+            trakt_client.add_to_list(current_user, list_id, media_type, trakt_id)
+            from services.sync_jobs import set_list_membership
+            set_list_membership(
+                current_user.id, list_id, media_type, trakt_id, on_list=True,
+            )
+            media = CachedMedia.query.filter_by(
+                media_type=media_type, trakt_id=trakt_id,
+            ).first()
+            from services.alerts import notify_lists_added
+            notify_lists_added(
+                current_user, media_type, trakt_id, [visible[list_id]],
+                title=media.title if media else None,
+                list_ids=[list_id],
+            )
+        db.session.commit()
+        try:
+            from services.user_media_sync import note_user_media_write
+            note_user_media_write(
+                current_user, media_types=(media_type,), aspects=('lists',),
+            )
+        except Exception:
+            pass
+        return jsonify({'success': True, 'list_id': list_id})
+    except Exception as exc:
+        db.session.rollback()
+        return _api_fail(
+            'Add to one list failed',
+            exc,
+            user_message='Could not add this title to that list. Please try again.',
+        )
 
 
 @catalog_bp.route('/api/watchlist/<media_type>/<int:trakt_id>', methods=['POST'])

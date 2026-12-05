@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=26">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=27">
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -115,6 +115,42 @@
     </div>
   </div>
 
+  <div id="log-modal" class="modal-overlay" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="log-heading">
+      <div class="modal-panel">
+        <h2 id="log-heading">Log</h2>
+        <p class="muted" id="log-title"></p>
+        <p class="meta" id="log-status"></p>
+        <p class="meta" id="log-list-hint">Toggle lists and Save to set membership for this title.</p>
+        <p class="meta" id="log-loading" hidden>Loading your lists…</p>
+        <p class="meta" id="log-error" hidden></p>
+        <div id="log-list-options" class="found-on-options"></div>
+        <div class="actions" style="margin-top:.75rem;">
+          <button class="btn" type="button" id="log-apply-defaults" disabled>Apply my defaults</button>
+          <button class="btn btn-danger" type="button" id="log-remove-all" disabled>Remove from all lists</button>
+        </div>
+        <label class="review-spoiler-label" id="log-watch-wrap">
+          <input type="checkbox" id="log-watched">
+          <span>Mark watched</span>
+        </label>
+        <p class="meta" id="log-watch-hint" hidden>Marks the whole show watched.</p>
+        <label class="review-rating-label">Rating
+          <select id="log-rating" aria-label="Trakt rating 1–10">
+            <option value="">No rating</option>
+            {% for n in range(1, 11) %}
+              <option value="{{ n }}">{{ n }}/10</option>
+            {% endfor %}
+          </select>
+        </label>
+        <p class="meta">The card stays until you save.</p>
+        <div class="actions" style="margin-top:1rem;">
+          <button class="btn btn-primary" type="button" id="log-save">Save</button>
+          <button class="btn" type="button" id="log-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="review-modal" class="modal-overlay" hidden>
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="review-heading">
       <div class="modal-panel">
@@ -186,7 +222,7 @@
     'search_templates': found_on_search_templates
   }|tojson }}</script>
   {% endif %}
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=25"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=28"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

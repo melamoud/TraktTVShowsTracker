@@ -29,6 +29,7 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 - Purple genre/keyword match tags  
 - **Plays on your services** teal callout when TMDB lists one of your services  
 - **Found on** / **Found on…** — same local labels as My / Search  
+- **Log** — the same list checkboxes as **Set lists…**, plus mark watched and a rating, saved together so the card stays until you are done
 - **Set lists…** — Wishlist + personal Trakt lists (multi-select)  
 - **Rate…** / **Favorite** — same Trakt rating and favorites as on trakt.tv  
 - **Skip** — removes this show from Recommended here only
