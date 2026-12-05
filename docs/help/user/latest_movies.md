@@ -48,7 +48,7 @@ Trakt’s `/updates` API **cannot** filter by genre/keyword server-side. Matches
 ## Features
 
 - **Matches only / Show all**  
-- **10 / 50 / 100** per page  
+- **10 / 50 / 100** per page. Opening the page or changing a filter builds cards only for that page. Latest shows, Recommendations, and Search do the same (Search is 20 per page). My movies and My shows already loaded one page  
 - **Hide watched** on by default  
 - **Hide list titles** on by default (personal Trakt lists)  
 - **Hiding not interested** on by default (titles you hid from Trakt recommendations)  

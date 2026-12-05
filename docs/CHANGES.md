@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-04 — List pages build only the current page of cards
+
+- Latest, Recommendations, and Search still scan the filtered list for the total and the page count, then build cards only for the page on screen (10, 50, or 100, or 20 on Search)
+- Changing a filter no longer waits while cards are built for every matching title
+- Updated [Latest movies](help/user/latest_movies.md)
+
 ## 2026-12-04 — Latest opens without another Trakt detail fetch
 
 - Opening Latest was still waiting several seconds after the list cache was already fresh, because a missing runtime (common on shows) triggered a new Trakt summary for the visible cards

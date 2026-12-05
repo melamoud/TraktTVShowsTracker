@@ -281,12 +281,111 @@ def _marker_page(rows: list[dict], marker, per_page: int) -> int | None:
     return None
 
 
+def _prime_providers(medias: list[CachedMedia]) -> None:
+    """Load streaming rows for these titles in one query."""
+    from sqlalchemy.orm import selectinload
+
+    ids = [int(m.id) for m in medias if getattr(m, 'id', None)]
+    if not ids:
+        return
+    (
+        CachedMedia.query
+        .filter(CachedMedia.id.in_(ids))
+        .options(selectinload(CachedMedia.providers))
+        .all()
+    )
+
+
+def _watched_title_ids(media_type: str, trakt_ids: list[int]) -> set[int]:
+    """Watched trakt ids among this candidate set."""
+    if not trakt_ids or not getattr(current_user, 'is_authenticated', False):
+        return set()
+    return {
+        int(tid) for tid, st in _state_map(media_type, trakt_ids).items()
+        if st.watched
+    }
+
+
+def _saved_title_ids(media_type: str, trakt_ids: list[int]) -> set[int]:
+    """Trakt ids on the watchlist or any personal list."""
+    if not trakt_ids or not getattr(current_user, 'is_authenticated', False):
+        return set()
+    saved = {
+        int(tid) for (tid,) in UserListMembership.query.filter(
+            UserListMembership.user_id == current_user.id,
+            UserListMembership.media_type == media_type,
+            UserListMembership.trakt_id.in_(trakt_ids),
+        ).with_entities(UserListMembership.trakt_id).all()
+    }
+    for tid, st in _state_map(media_type, trakt_ids).items():
+        if st.on_watchlist:
+            saved.add(int(tid))
+    return saved
+
+
+def _media_shells(medias: list[CachedMedia]) -> list[dict]:
+    """Cheap rows for filtering and paging. Cards are built for one page later."""
+    return [
+        {
+            'media': media,
+            'older_than_marker': False,
+            'is_marker': False,
+            # Empty so availability checks do not lazy-load streaming rows
+            # for every candidate. The current page fills these in.
+            'providers': [],
+            'my_providers': [],
+            'other_providers': [],
+        }
+        for media in medias
+    ]
+
+
+def _attach_cached_providers(rows: list[dict]) -> None:
+    """Fill provider names from SQLite. Does not call Trakt or TMDB."""
+    from services.availability import attach_availability
+    from services.streaming_matcher import split_providers_for_user
+
+    _prime_providers([r['media'] for r in rows if r.get('media')])
+    for r in rows:
+        media = r.get('media')
+        if media is None:
+            continue
+        providers = [
+            p.provider_name for p in (media.providers or [])
+            if p.offer_type in ('flatrate', 'ads', 'free')
+        ]
+        r['providers'] = providers
+        r['my_providers'], r['other_providers'] = split_providers_for_user(
+            providers, current_user,
+        )
+        attach_availability(r)
+
+
+def _cards_for_mixed_page(items: list[tuple[str, CachedMedia]]) -> list[dict]:
+    """Build cards for one Search page, preserving mixed movie/show order."""
+    by_type: dict[str, list[CachedMedia]] = {}
+    for media_type, media in items:
+        by_type.setdefault(media_type, []).append(media)
+    cards: dict[tuple[str, int], dict] = {}
+    for media_type, medias in by_type.items():
+        for card in _decorate(media_type, medias):
+            card['media_type'] = media_type
+            cards[(media_type, int(card['media'].trakt_id))] = card
+    return [
+        cards[(media_type, int(media.trakt_id))]
+        for media_type, media in items
+    ]
+
+
 def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
-    """Attach preference match, list/watched, found-on flags (marker applied later)."""
+    """Attach preference match, list/watched, found-on flags (marker applied later).
+
+    Streaming providers are filled later, and only for the titles on the
+    current page. Loading them for every candidate was the slow part of Latest.
+    """
     import json
 
     from services.availability import attach_availability
-    from services.streaming_matcher import split_providers_for_user
 
     ids = [m.trakt_id for m in items]
     states = _state_map(media_type, ids)
@@ -303,11 +402,6 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
             genres = []
         if not isinstance(genres, list):
             genres = []
-        providers = [
-            p.provider_name for p in (m.providers or [])
-            if p.offer_type in ('flatrate', 'ads', 'free')
-        ]
-        my_providers, other_providers = split_providers_for_user(providers, current_user)
         row = {
             'media': m,
             'match': match,
@@ -319,9 +413,9 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
             'found_on': found.get(m.trakt_id, []),
             'list_names': list_names.get(m.trakt_id, []),
             'genres': genres,
-            'providers': providers,
-            'my_providers': my_providers,
-            'other_providers': other_providers,
+            'providers': [],
+            'my_providers': [],
+            'other_providers': [],
             'older_than_marker': False,
             'is_marker': bool(marker and int(marker.trakt_id) == int(m.trakt_id)),
         }
@@ -408,11 +502,6 @@ def search():
     return render_template('search.html', **_search_catalog())
 
 
-def _search_on_any_list(row: dict) -> bool:
-    """True when the title is on Wishlist or any personal list."""
-    return bool(row.get('on_watchlist') or row.get('list_names'))
-
-
 def _search_catalog() -> dict:
     """Collect Trakt-wide search results and filter state for HTML or JSON."""
     from services import view_prefs
@@ -447,7 +536,6 @@ def _search_catalog() -> dict:
     has_advanced = bool(year_range or filter_genres or filter_countries)
 
     types: list[str] = ['movie', 'show'] if type_raw == 'both' else [type_raw]
-    rows: list[dict] = []
     fetch_error = None
     raw_total = 0
     actor = None
@@ -536,36 +624,50 @@ def _search_catalog() -> dict:
             current_app.logger.warning('Trakt search failed: %s', exc)
             flash('Could not search Trakt right now.', 'warning')
 
-        # Decorate per media type (state maps are type-scoped).
-        by_type: dict[str, list] = {'movie': [], 'show': []}
-        for media_type, media in cached_items:
-            by_type[media_type].append(media)
-        for media_type, items in by_type.items():
-            if not items:
-                continue
-            decorated = _decorate(media_type, items)
-            for r in decorated:
-                r['media_type'] = media_type
-            rows.extend(decorated)
-
+        # Keep Trakt order. Filters use id sets so only this page becomes cards.
+        ordered: list[tuple[str, CachedMedia]] = list(cached_items)
         if actor and q:
-            rows = [r for r in rows if _row_title_matches(r, q)]
-
-        raw_total = len(rows)
-        if hide_watched:
-            rows = [r for r in rows if not r.get('watched')]
-        if hide_lists:
-            rows = [r for r in rows if not _search_on_any_list(r)]
+            ordered = [
+                (mt, media) for mt, media in ordered
+                if _row_title_matches({'media': media}, q)
+            ]
+        raw_total = len(ordered)
+        if hide_watched or hide_lists:
+            ids_by_type: dict[str, list[int]] = {}
+            for mt, media in ordered:
+                ids_by_type.setdefault(mt, []).append(int(media.trakt_id))
+            watched_by_type = {
+                mt: _watched_title_ids(mt, ids)
+                for mt, ids in ids_by_type.items()
+            } if hide_watched else {}
+            saved_by_type = {
+                mt: _saved_title_ids(mt, ids)
+                for mt, ids in ids_by_type.items()
+            } if hide_lists else {}
+            kept_hits: list[tuple[str, CachedMedia]] = []
+            for mt, media in ordered:
+                tid = int(media.trakt_id)
+                if hide_watched and tid in watched_by_type.get(mt, ()):
+                    continue
+                if hide_lists and tid in saved_by_type.get(mt, ()):
+                    continue
+                kept_hits.append((mt, media))
+            ordered = kept_hits
         if has_advanced:
-            rows = [r for r in rows if row_passes_advanced(
-                r, year_range, filter_genres, filter_countries,
-            )]
+            ordered = [
+                (mt, media) for mt, media in ordered
+                if row_passes_advanced(
+                    {'media': media}, year_range, filter_genres, filter_countries,
+                )
+            ]
 
         # Enrich + providers for the visible slice only (after simple paging).
-        total = len(rows)
+        total = len(ordered)
         pages = max((total + per_page - 1) // per_page, 1) if total else 1
         page = min(page, pages)
-        page_rows = rows[(page - 1) * per_page: page * per_page]
+        page_rows = _cards_for_mixed_page(
+            ordered[(page - 1) * per_page: page * per_page],
+        )
         try:
             import json
             enrich_media_list_for_display(
@@ -663,7 +765,6 @@ def _recommendations_page_data(media_type: str) -> dict:
     from services.streaming_matcher import (
         genre_to_trakt_slug,
         get_user_genres_keywords,
-        split_providers_for_user,
     )
     from services.sync_jobs import enrich_media_list_for_display, upsert_cached_media
     from services.tmdb_client import is_configured as tmdb_is_configured
@@ -791,58 +892,41 @@ def _recommendations_page_data(media_type: str) -> dict:
         seen_ids.add(tid)
         unique_items.append(m)
 
-    rows_all = _decorate(media_type, unique_items)
     from services.streaming_matcher import title_hidden_by_prefs
-    rows_all = [
-        r for r in rows_all
-        if not title_hidden_by_prefs(r.get('media'), current_user)
+    kept_media = [
+        m for m in unique_items
+        if not title_hidden_by_prefs(m, current_user)
     ]
     if hide_wishlist:
-        rows_all = [r for r in rows_all if not _search_on_any_list(r)]
+        saved = _saved_title_ids(media_type, [int(m.trakt_id) for m in kept_media])
+        kept_media = [m for m in kept_media if int(m.trakt_id) not in saved]
     from services.dismissed_titles import RECS_SKIPPED, dismissed_ids
     skipped = dismissed_ids(current_user.id, media_type, RECS_SKIPPED)
     if skipped:
-        rows_all = [
-            r for r in rows_all
-            if int(r['media'].trakt_id) not in skipped
-        ]
+        kept_media = [m for m in kept_media if int(m.trakt_id) not in skipped]
     if hide_watched:
-        rows_all = [r for r in rows_all if not r['watched']]
+        watched = _watched_title_ids(
+            media_type, [int(m.trakt_id) for m in kept_media],
+        )
+        kept_media = [m for m in kept_media if int(m.trakt_id) not in watched]
     if match_only:
-        rows_all = [r for r in rows_all if r.get('match') and r['match'].get('matched')]
+        kept_media = [
+            m for m in kept_media
+            if match_preferences(m, current_user).get('matched')
+        ]
 
-    total_before_services = len(rows_all)
-
-    # Providers are required for "on my services" — fetch for this page's candidates.
-    # Cap lookups so a cold cache does not stall the whole list.
-    try:
-        enrich_media_list_for_display(unique_items, max_fetches=20)
-        provider_fetches = 0
-        for r in rows_all:
-            media = r['media']
-            # Skip titles checked inside the read-cache window, including ones
-            # with no streaming offers. The background job refills this.
-            if provider_fetches < 40 and not providers_are_fresh(media):
-                sync_providers_for_media(media)
-                provider_fetches += 1
-                db.session.refresh(media)
-            providers = [
-                p.provider_name for p in (media.providers or [])
-                if p.offer_type in ('flatrate', 'ads', 'free')
-            ]
-            r['providers'] = providers
-            r['my_providers'], r['other_providers'] = split_providers_for_user(
-                providers, current_user,
-            )
-            r['match'] = match_preferences(media, current_user)
-        db.session.commit()
-    except Exception as exc:
-        current_app.logger.warning('Recommendations enrich/providers failed: %s', exc)
-
+    total_before_services = len(kept_media)
+    # "On my services" needs cached provider names to know who belongs on the
+    # page. That is a local read, not a card build, and not a Trakt fetch.
+    rows_all = _media_shells(kept_media)
     if on_my_services:
+        try:
+            _attach_cached_providers(rows_all)
+        except Exception as exc:
+            current_app.logger.warning('Recommendations provider filter failed: %s', exc)
         rows_all = [r for r in rows_all if r.get('my_providers')]
 
-    from services.availability import attach_availability, filter_rows_by_avail, normalize_avail
+    from services.availability import filter_rows_by_avail, normalize_avail
 
     search_q = _normalize_search_q(request.args.get('q'))
     if search_q:
@@ -857,17 +941,46 @@ def _recommendations_page_data(media_type: str) -> dict:
             r, year_range, filter_genres, filter_countries,
         )]
     avail = normalize_avail(request.args.get('avail'))
+    if avail == 'streaming':
+        try:
+            _attach_cached_providers(rows_all)
+        except Exception as exc:
+            current_app.logger.warning('Recommendations streaming filter failed: %s', exc)
     if avail:
-        for r in rows_all:
-            attach_availability(r)
         rows_all = filter_rows_by_avail(rows_all, avail)
 
     total = len(rows_all)
     pages = max((total + per_page - 1) // per_page, 1) if total else 1
     page = min(page, pages)
-    rows = rows_all[(page - 1) * per_page: page * per_page]
-    for r in rows:
-        attach_availability(r)
+    rows = _cards_for_page(
+        media_type, rows_all[(page - 1) * per_page: page * per_page],
+    )
+    try:
+        import json
+        enrich_media_list_for_display(
+            [r['media'] for r in rows if r.get('media')],
+            max_fetches=len(rows),
+        )
+        provider_fetches = 0
+        for r in rows:
+            media = r['media']
+            # One page of streaming lookups. The background job fills the rest.
+            if provider_fetches < len(rows) and not providers_are_fresh(media):
+                sync_providers_for_media(media)
+                provider_fetches += 1
+                db.session.refresh(media)
+        db.session.commit()
+        _attach_cached_providers(rows)
+        for r in rows:
+            media = r['media']
+            try:
+                genres = json.loads(media.genres_json or '[]')
+            except json.JSONDecodeError:
+                genres = []
+            r['genres'] = genres if isinstance(genres, list) else []
+            r['match'] = match_preferences(media, current_user)
+    except Exception as exc:
+        current_app.logger.warning('Recommendations page enrich failed: %s', exc)
 
     categories = [{'slug': 'all', 'label': 'All'}]
     for slug, label in sorted(category_slugs.items(), key=lambda kv: kv[1].lower()):
@@ -941,13 +1054,15 @@ def _latest_visible_rows(
     Watched, lists, genres, and match filters still run on that smaller set.
     """
     from sqlalchemy import or_
-    from sqlalchemy.orm import selectinload
+    from sqlalchemy.orm import defer
 
     from services.catalog_badges import limit_to_marker_timestamp
-    from services.streaming_matcher import media_passes_discovery_year
+    from services.streaming_matcher import media_passes_discovery_year, title_hidden_by_prefs
 
     cached_total = feed_count(media_type)
-    query = _latest_feed_query(media_type).options(selectinload(CachedMedia.providers))
+    # Skip the raw Trakt blob. Streaming providers are loaded only for the
+    # page that is actually rendered.
+    query = _latest_feed_query(media_type).options(defer(CachedMedia.raw_json))
     if min_year is not None:
         # Keep unknown year (NULL) for stubs; drop clearly-old years in SQL.
         query = query.filter(or_(
@@ -962,26 +1077,53 @@ def _latest_visible_rows(
         items = [m for m in items if media_passes_discovery_year(m, min_year)]
     after_year = len(items)
 
-    rows_all = _decorate(media_type, items)
-    from services.streaming_matcher import title_hidden_by_prefs
-    if getattr(current_user, 'is_authenticated', False):
-        rows_all = [
-            r for r in rows_all
-            if not title_hidden_by_prefs(r.get('media'), current_user)
-        ]
-    if hide_watched:
-        rows_all = [r for r in rows_all if not r['watched']]
-    after_watched = len(rows_all)
-    if hide_lists:
-        rows_all = [r for r in rows_all if not r.get('list_names')]
-    after_lists = len(rows_all)
-    if hide_not_interested and getattr(current_user, 'is_authenticated', False):
+    user_id = current_user.id if getattr(current_user, 'is_authenticated', False) else None
+    # User-side sets are small. Do not pass the whole catalog into an IN list.
+    watched_ids: set[int] = set()
+    listed_ids: set[int] = set()
+    if user_id and hide_watched:
+        watched_ids = {
+            int(tid) for (tid,) in UserMediaState.query.filter(
+                UserMediaState.user_id == user_id,
+                UserMediaState.media_type == media_type,
+                UserMediaState.watched.is_(True),
+            ).with_entities(UserMediaState.trakt_id).all()
+        }
+    if user_id and hide_lists:
+        listed_ids = {
+            int(tid) for (tid,) in UserListMembership.query.filter(
+                UserListMembership.user_id == user_id,
+                UserListMembership.media_type == media_type,
+            ).with_entities(UserListMembership.trakt_id).all()
+        }
+    hidden_ids: set[int] = set()
+    if hide_not_interested and user_id:
         from services.dismissed_titles import NOT_INTERESTED, dismissed_ids
-        hidden = dismissed_ids(current_user.id, media_type, NOT_INTERESTED)
-        rows_all = [r for r in rows_all if int(r['media'].trakt_id) not in hidden]
-    after_not_interested = len(rows_all)
-    if match_only:
-        rows_all = [r for r in rows_all if r.get('match') and r['match'].get('matched')]
+        hidden_ids = dismissed_ids(user_id, media_type, NOT_INTERESTED)
+
+    kept: list[CachedMedia] = []
+    for media in items:
+        if user_id and title_hidden_by_prefs(media, current_user):
+            continue
+        kept.append(media)
+    if hide_watched:
+        kept = [m for m in kept if int(m.trakt_id) not in watched_ids]
+    after_watched = len(kept)
+    if hide_lists:
+        kept = [m for m in kept if int(m.trakt_id) not in listed_ids]
+    after_lists = len(kept)
+    if hide_not_interested and user_id:
+        kept = [m for m in kept if int(m.trakt_id) not in hidden_ids]
+    after_not_interested = len(kept)
+    if match_only and user_id:
+        kept = [
+            m for m in kept
+            if match_preferences(m, current_user).get('matched')
+        ]
+
+    # Marker flags only. Card fields (lists, cast, streaming) are added for
+    # the current page, after paging.
+    rows_all = _media_shells(kept)
     _apply_marker_to_visible_rows(rows_all, media_type)
     if getattr(current_user, 'is_authenticated', False):
         # Reviewed before Trakt re-listed it above the marker: still reviewed.
@@ -1000,6 +1142,17 @@ def _latest_visible_rows(
         'visible': len(rows_all),
     }
     return rows_all, stats
+
+
+def _cards_for_page(media_type: str, shells: list[dict]) -> list[dict]:
+    """Build full cards for one page, keeping marker flags from the full list."""
+    if not shells:
+        return []
+    cards = _decorate(media_type, [row['media'] for row in shells])
+    for card, shell in zip(cards, shells):
+        card['older_than_marker'] = bool(shell.get('older_than_marker'))
+        card['is_marker'] = bool(shell.get('is_marker'))
+    return cards
 
 
 def _ensure_latest_catalog(media_type: str, *, load_older: bool = False):
@@ -1113,22 +1266,7 @@ def _latest_page_data(media_type: str) -> dict:
         # Streaming filter needs providers — enrich a capped batch when cold.
         if avail == 'streaming':
             try:
-                from services.sync_jobs import enrich_media_list_for_display as _enrich
-                cold = [r['media'] for r in rows_all if r['media'] and not r.get('providers')]
-                _enrich(cold[:40], max_fetches=20)
-                for r in rows_all:
-                    media = r['media']
-                    providers = [
-                        p.provider_name for p in (media.providers or [])
-                        if p.offer_type in ('flatrate', 'ads', 'free')
-                    ]
-                    r['providers'] = providers
-                    from services.streaming_matcher import split_providers_for_user
-                    from services.availability import attach_availability
-                    r['my_providers'], r['other_providers'] = split_providers_for_user(
-                        providers, current_user,
-                    )
-                    attach_availability(r)
+                _attach_cached_providers(rows_all)
             except Exception as exc:
                 current_app.logger.warning('Latest streaming-filter enrich failed: %s', exc)
         rows_all = filter_rows_by_avail(rows_all, avail)
@@ -1147,7 +1285,9 @@ def _latest_page_data(media_type: str) -> dict:
     # Only real pages from filtered rows — never a phantom empty "next" page.
     pages = max((total + per_page - 1) // per_page, 1) if total else 1
     page = min(page, pages)
-    rows = rows_all[(page - 1) * per_page: page * per_page]
+    rows = _cards_for_page(
+        media_type, rows_all[(page - 1) * per_page: page * per_page],
+    )
     has_more_older = catalog_has_more_older(media_type)
 
     # Render from SQLite. A missing runtime or a remote poster must not
@@ -1158,6 +1298,7 @@ def _latest_page_data(media_type: str) -> dict:
         from services.availability import attach_availability
         from services.streaming_matcher import split_providers_for_user
 
+        _prime_providers([r['media'] for r in rows if r.get('media')])
         for r in rows:
             media = r['media']
             try:

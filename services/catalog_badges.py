@@ -156,12 +156,15 @@ def limit_to_marker_timestamp(query, marker):
 
 def _count_latest(user: User, media_type: str) -> dict[str, int | str] | None:
     """Latest pile: recent years + hide watched/lists/not interested + unreviewed."""
+    from sqlalchemy.orm import defer
+
     from services.dismissed_titles import NOT_INTERESTED, REVIEWED, dismissed_ids
 
     min_year = discovery_year_cutoff()
     marker = ReviewMarker.query.filter_by(user_id=user.id, media_type=media_type).first()
     query = (
         CachedMedia.query
+        .options(defer(CachedMedia.raw_json))
         .filter_by(media_type=media_type, feed_source=_FEED_SOURCE)
         .filter(or_(
             CachedMedia.year.is_(None),

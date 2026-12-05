@@ -236,6 +236,10 @@ def _ensure_schema(app):
                     'CREATE INDEX IF NOT EXISTS ix_cached_media_country '
                     'ON cached_media (country)'
                 ))
+                conn.execute(text(
+                    'CREATE INDEX IF NOT EXISTS ix_cached_media_latest_feed '
+                    'ON cached_media (media_type, feed_source, trakt_listed_at)'
+                ))
             if cm_alters:
                 app.logger.info('Added cached_media columns: %s', ', '.join(
                     stmt.split('ADD COLUMN ', 1)[-1].split(' ', 1)[0] for stmt in cm_alters
