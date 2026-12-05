@@ -1,6 +1,6 @@
 # My movies
 
-Movies on your Trakt **Wishlist** and **personal lists** (the ones you show in Preferences), with local metadata (poster, description, genres). Watch history alone does **not** put a title here. When the saved cast includes a favorite actor, the card lists those names; cards without one do not add a blank line.
+Movies on your Trakt **Wishlist** and **personal lists** (the ones you show in Preferences), with local metadata (poster, description, genres). Watch history alone does **not** put a title here. When the cast includes a favorite actor, the card lists those names; cards without one do not add a blank line. Cast for the titles on this page is downloaded once if it is not already saved.
 
 **Trakt Watchlist warning:** marking a movie watched **removes it from Wishlist**. Keep titles you still want on My movies on a **personal list**. Details: [Wishlist vs lists](wishlist).
 

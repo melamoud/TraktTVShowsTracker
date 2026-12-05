@@ -422,7 +422,8 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
         attach_availability(row)
         decorated.append(row)
     if getattr(current_user, 'is_authenticated', False):
-        from services.cast_service import attach_favorite_actors
+        from services.cast_service import attach_favorite_actors, ensure_cast_for_page
+        ensure_cast_for_page(items)
         attach_favorite_actors(current_user, decorated)
     else:
         for row in decorated:

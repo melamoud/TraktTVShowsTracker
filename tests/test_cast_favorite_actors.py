@@ -272,6 +272,46 @@ def test_favorite_actor_names_follow_cast_order_and_skip_others(app, user):
         assert plain.id not in names
 
 
+def test_page_downloads_cast_only_when_missing(app, user):
+    """A list page asks Trakt for cast only for titles that have none saved."""
+    from services.cast_service import ensure_cast_for_page, favorite_actor_names_by_media
+
+    with app.app_context():
+        missing = CachedMedia(media_type='movie', trakt_id=300, title='Needs Cast', year=2020)
+        saved = CachedMedia(
+            media_type='movie', trakt_id=301, title='Has Cast', year=2020,
+            cast_fetched_at=datetime(2026, 12, 1),
+        )
+        db.session.add_all([missing, saved])
+        db.session.commit()
+        payload = {
+            'cast': [{
+                'person': {'name': 'Ada Actor', 'ids': {'trakt': 501}},
+                'character': 'Lead',
+            }],
+        }
+        app.config['TESTING'] = False
+        try:
+            with patch(
+                'services.cast_service.trakt_client.fetch_media_people',
+                return_value=payload,
+            ) as fetch:
+                ensure_cast_for_page([missing, saved])
+        finally:
+            app.config['TESTING'] = True
+        assert fetch.call_count == 1
+        assert fetch.call_args.args == ('movie', 300)
+        account = db.session.get(User, user)
+        db.session.add(UserFavoriteActor(
+            user_id=user,
+            person_id=CachedPerson.query.filter_by(trakt_id=501).one().id,
+        ))
+        db.session.commit()
+        names = favorite_actor_names_by_media(account, [missing.id])
+        assert names[missing.id] == ['Ada Actor']
+        assert saved.cast_fetched_at is not None
+
+
 def test_latest_card_lists_favorite_actors_and_skips_the_rest(app, client, user):
     """Latest shows favorite-actor names under Match, and no line when there are none."""
     with app.app_context():

@@ -29,7 +29,7 @@ The recommendation list is refreshed in the background on the admin **Trakt read
 ## Highlights
 
 - **Purple** tags — which of your genres/keywords matched (same as Latest)
-- **Favorite actors** — names under the **Match** line when the saved cast includes one of yours; no line otherwise  
+- **Favorite actors** — names under the **Match** line when the cast includes one of yours; no line otherwise. Cast for the titles on this page is downloaded once if it is not already saved  
 - **Plays on your services** — teal highlight for services you own that list the title (needs `TMDB_API_KEY`)  
 - **Found on** / **Found on…** — same local labels as My / Search; **Search** in the picker opens that service for the title  
 - **Set lists…** — multi-select Wishlist + your Trakt personal lists (hide unused lists under Preferences)  

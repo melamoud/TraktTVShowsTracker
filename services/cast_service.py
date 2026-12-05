@@ -1,8 +1,9 @@
 """
 Cast fetch/cache and favorite-actor preferences.
 
-Cast is loaded from Trakt /movies|shows/{id}/people on detail view and stored
-locally. Headshots come from one TMDB credits call per title and are downloaded
+Cast is loaded from Trakt /movies|shows/{id}/people when a title is opened,
+and for any title on the current list page that does not have cast saved yet.
+Headshots come from one TMDB credits call per title and are downloaded
 into instance/actor_cache once per person (skip if file already exists).
 
 Favorite actors are app-local (Preferences), not Trakt favorites. Catalog ingest
@@ -84,17 +85,22 @@ def upsert_person_from_trakt(person_obj: dict | None) -> CachedPerson | None:
     return row
 
 
-def sync_cast_for_media(media: CachedMedia, *, force: bool = False) -> list[MediaCastMember]:
+def sync_cast_for_media(
+    media: CachedMedia,
+    *,
+    force: bool = False,
+    payload: dict | None = None,
+) -> list[MediaCastMember]:
     """
     Ensure MediaCastMember rows exist for this title.
 
-    Returns cast members ordered by sort_order. Failures leave existing cache
-    intact when present.
+    Pass ``payload`` when the people response was already fetched. Failures
+    leave existing cache intact when present.
     """
     if not media:
         return []
     stale_after = datetime.utcnow() - timedelta(days=CAST_CACHE_DAYS)
-    if (
+    if payload is None and (
         not force
         and media.cast_fetched_at
         and media.cast_fetched_at >= stale_after
@@ -102,15 +108,16 @@ def sync_cast_for_media(media: CachedMedia, *, force: bool = False) -> list[Medi
     ):
         return sorted(media.cast_members, key=lambda c: (c.sort_order, c.id))
 
-    try:
-        payload = trakt_client.fetch_media_people(media.media_type, media.trakt_id)
-    except Exception as exc:
-        if getattr(exc, 'status_code', None) == 429:
-            raise
-        current_app.logger.warning(
-            'Cast fetch failed %s %s: %s', media.media_type, media.trakt_id, exc,
-        )
-        return sorted(media.cast_members, key=lambda c: (c.sort_order, c.id))
+    if payload is None:
+        try:
+            payload = trakt_client.fetch_media_people(media.media_type, media.trakt_id)
+        except Exception as exc:
+            if getattr(exc, 'status_code', None) == 429:
+                raise
+            current_app.logger.warning(
+                'Cast fetch failed %s %s: %s', media.media_type, media.trakt_id, exc,
+            )
+            return sorted(media.cast_members, key=lambda c: (c.sort_order, c.id))
 
     cast_list = (payload or {}).get('cast') or []
     if not isinstance(cast_list, list):
@@ -180,6 +187,69 @@ def sync_cast_for_media(media: CachedMedia, *, force: bool = False) -> list[Medi
         )
         db.session.rollback()
         return existing
+
+
+def ensure_cast_for_page(medias) -> None:
+    """Download cast for titles on this page that do not have it saved yet.
+
+    Titles that already have cast are left alone. A Trakt rate limit stops
+    the rest of the page; those titles are tried the next time they appear.
+    Tests skip the download.
+    """
+    from flask import current_app
+
+    if current_app.config.get('TESTING'):
+        return
+    pending = []
+    seen: set[int] = set()
+    for media in medias or []:
+        if media is None or not getattr(media, 'id', None):
+            continue
+        if media.cast_fetched_at or media.id in seen:
+            continue
+        seen.add(media.id)
+        pending.append(media)
+    if not pending:
+        return
+    app = current_app._get_current_object()
+
+    def _load(media: CachedMedia):
+        with app.app_context():
+            try:
+                data = trakt_client.fetch_media_people(media.media_type, media.trakt_id)
+                return media.id, data if isinstance(data, dict) else {}, None
+            except Exception as exc:
+                return media.id, None, exc
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    by_id = {media.id: media for media in pending}
+    workers = min(5, len(pending))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for media_id, data, exc in pool.map(_load, pending):
+            row = by_id.get(media_id)
+            if row is None:
+                continue
+            if exc is not None:
+                status = getattr(exc, 'status_code', None)
+                if status == 429 or '429' in str(exc):
+                    logger.warning('Stopping page cast fetch (Trakt rate limit)')
+                    break
+                logger.warning(
+                    'Page cast fetch failed %s %s: %s',
+                    row.media_type, row.trakt_id, exc,
+                )
+                continue
+            try:
+                sync_cast_for_media(row, payload=data or {})
+            except Exception as exc:
+                if getattr(exc, 'status_code', None) == 429 or '429' in str(exc):
+                    logger.warning('Stopping page cast fetch (Trakt rate limit)')
+                    break
+                logger.warning(
+                    'Page cast store failed %s %s: %s',
+                    row.media_type, row.trakt_id, exc,
+                )
 
 
 def favorite_actor_person_ids(user: User) -> set[int]:
