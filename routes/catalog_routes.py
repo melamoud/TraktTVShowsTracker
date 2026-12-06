@@ -784,6 +784,146 @@ def recommended_shows():
     return _recommendations_page('show')
 
 
+@catalog_bp.route('/theaters')
+@login_required
+def in_theaters():
+    """Nearby theater movies, with the same card actions as Latest movies."""
+    from services import view_prefs
+    from services.dismissed_titles import THEATER_SKIPPED, dismissed_ids
+    from services.showtimes import load_in_theaters
+    from services.streaming_matcher import match_preferences, title_hidden_by_prefs
+    from services.tmdb_client import is_configured as tmdb_is_configured
+
+    view = 'theaters'
+    data = load_in_theaters(
+        current_user, current_user.preferences,
+        force=request.args.get('refresh') == '1',
+    )
+    per_page = _per_page(view)
+    page = max(int(request.args.get('page', 1) or 1), 1)
+    hide_watched = view_prefs.resolve_bool(
+        current_user, view, 'hide_watched', 'hide_watched', default=True,
+    )
+    hide_lists = view_prefs.resolve_bool(
+        current_user, view, 'hide_lists', 'hide_lists', default=True,
+    )
+    match_only = view_prefs.resolve_bool(
+        current_user, view, 'match_only', 'match_only',
+        default=False, true_when='one',
+    )
+    ids = [int(m['trakt_id']) for m in data['movies'] if m.get('trakt_id')]
+    media_by_id = {}
+    if ids:
+        media_by_id = {
+            int(row.trakt_id): row
+            for row in CachedMedia.query.filter(
+                CachedMedia.media_type == 'movie',
+                CachedMedia.trakt_id.in_(ids),
+            ).all()
+        }
+    watched = _watched_title_ids('movie', ids) if hide_watched else set()
+    listed = _saved_title_ids('movie', ids) if hide_lists else set()
+    skipped = dismissed_ids(current_user.id, 'movie', THEATER_SKIPPED)
+    shells = []
+    for movie in data['movies']:
+        tid = int(movie['trakt_id']) if movie.get('trakt_id') else None
+        media = media_by_id.get(tid) if tid else None
+        if tid and tid in skipped:
+            continue
+        if media and title_hidden_by_prefs(media, current_user):
+            continue
+        if tid and tid in watched:
+            continue
+        if tid and tid in listed:
+            continue
+        if match_only:
+            if media is None or not match_preferences(media, current_user).get('matched'):
+                continue
+        nearest = None
+        for theater in movie.get('theaters') or []:
+            miles = theater.get('miles')
+            if miles is None:
+                continue
+            nearest = miles if nearest is None else min(nearest, miles)
+        shells.append({
+            'media': media,
+            'title': (media.title if media else None) or movie.get('title') or 'Untitled',
+            'year': (media.year if media else None) or movie.get('year'),
+            'theaters': movie.get('theaters') or [],
+            'nearest': nearest if nearest is not None else 9999,
+            'matched': bool(
+                media and match_preferences(media, current_user).get('matched')
+            ),
+        })
+    search_q = _normalize_search_q(request.args.get('q'))
+    if search_q:
+        needle = search_q.lower()
+        shells = [row for row in shells if needle in (row['title'] or '').lower()]
+    shells.sort(key=lambda row: (0 if row['matched'] else 1, row['nearest'], row['title'].lower()))
+    total = len(shells)
+    pages = max((total + per_page - 1) // per_page, 1) if total else 1
+    page = min(page, pages)
+    page_shells = shells[(page - 1) * per_page: page * per_page]
+    decorated = _cards_for_page('movie', [row for row in page_shells if row.get('media')])
+    by_trakt = {int(row['media'].trakt_id): row for row in decorated}
+    try:
+        from services.availability import attach_availability
+        from services.streaming_matcher import split_providers_for_user
+
+        _prime_providers([row['media'] for row in decorated])
+        for row in decorated:
+            media = row['media']
+            row['providers'] = [
+                p.provider_name for p in (media.providers or [])
+                if p.offer_type in ('flatrate', 'ads', 'free')
+            ]
+            row['my_providers'], row['other_providers'] = split_providers_for_user(
+                row['providers'], current_user,
+            )
+            attach_availability(row)
+    except Exception as exc:
+        current_app.logger.warning('Theater card enrich failed: %s', exc)
+    rows = []
+    for shell in page_shells:
+        media = shell.get('media')
+        if media is not None:
+            row = by_trakt.get(int(media.trakt_id))
+            if row is None:
+                continue
+            row['theaters'] = shell['theaters']
+            rows.append(row)
+        else:
+            rows.append({
+                'media': None,
+                'title': shell['title'],
+                'year': shell['year'],
+                'theaters': shell['theaters'],
+                'match': {'matched': False},
+                'favorite_actors': [],
+            })
+    return render_template(
+        'in_theaters.html',
+        title='In theaters',
+        media_type='movie',
+        notice=data.get('notice') or '',
+        zip_code=data.get('zip') or '',
+        radius=data.get('radius') or 6,
+        rows=rows,
+        page=page,
+        pages=pages,
+        per_page=per_page,
+        total=total,
+        page_links=_pagination_pages(page, pages),
+        hide_watched=hide_watched,
+        hide_lists=hide_lists,
+        match_only=match_only,
+        search_q=search_q,
+        log_lists=_log_list_choices(current_user),
+        tmdb_configured=tmdb_is_configured(),
+        streaming_region=current_app.config.get('STREAMING_REGION', 'US'),
+    )
+
+
 def _recommendations_page_data(media_type: str) -> dict:
     """Shared recommended-movies / recommended-shows data for HTML or JSON."""
     from services.streaming_matcher import (
@@ -2192,6 +2332,19 @@ def api_skip_recommendation(media_type, trakt_id):
     from services.trakt_cache import drop_recommendation_from_cache
     record_recs_skipped(current_user.id, media_type, trakt_id)
     drop_recommendation_from_cache(current_user.id, media_type, trakt_id)
+    db.session.commit()
+    _invalidate_catalog_badges()
+    return jsonify({'success': True, 'skipped': True, 'trakt_id': int(trakt_id)})
+
+
+@catalog_bp.route('/api/theaters/<media_type>/<int:trakt_id>/skip', methods=['POST'])
+@login_required
+def api_skip_theater(media_type, trakt_id):
+    """Drop a title from In theaters without telling Trakt."""
+    if media_type != 'movie':
+        return jsonify({'success': False, 'message': 'In theaters is movies only'}), 400
+    from services.dismissed_titles import record_theater_skipped
+    record_theater_skipped(current_user.id, media_type, trakt_id)
     db.session.commit()
     _invalidate_catalog_badges()
     return jsonify({'success': True, 'skipped': True, 'trakt_id': int(trakt_id)})

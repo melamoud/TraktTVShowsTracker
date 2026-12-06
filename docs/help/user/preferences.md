@@ -63,6 +63,10 @@ Does not apply to titles with no cached genres yet (nothing to hide on).
 
 Same rule as **Hide these genres**. Check **India** (or any other country) once. Those titles stay off **Latest** and **Recommended**, and they do not get the purple match or an alert. My lists, Search, and the title page still show them. A title with no country yet is not hidden.
 
+## In theaters
+
+**Zip** and **Radius** are yours. **In theaters** lists movies playing near that US zip. The default radius is 6 miles, and 6 is the maximum, because the free showtimes plan stops at about 6 miles. Another account can use a different zip. The free key in `.env` is the only shared piece; an admin creates it once at [api-cinema.com](https://api-cinema.com/en/signup).
+
 ## Google Calendar
 
 Connect a Google account and pick one calendar. Create a calendar in Google that is only for TV Tracker, and pick that one, so these meetings stay off your personal calendar. Saving a title’s lists updates the calendar for that title only, and only when it has a future date. A finished title does not call Google. The title has to be on **Wishlist** or a list you marked **Auto-select**. A title that is only on some other personal list is skipped.

@@ -483,6 +483,8 @@ a.tag.stream:hover {
 .review-text-label { display: grid; gap: .35rem; margin-top: .75rem; font-weight: 600; }
 .review-rating-label select { max-width: 16rem; }
 #log-error { color: #fca5a5; }
+.theater-block { margin-top: .65rem; }
+.theater-block a { margin-right: .6rem; }
 .review-text-label textarea { resize: vertical; min-height: 7rem; }
 .review-spoiler-label {
   display: flex; gap: .45rem; align-items: center;

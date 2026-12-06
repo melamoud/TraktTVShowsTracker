@@ -372,6 +372,26 @@ def preferences():
                     UserFavoriteActor.person_id.in_(person_ids),
                 ).delete(synchronize_session=False)
 
+        if 'showtimes_zip' in request.form:
+            from services.catalog_badges import invalidate_catalog_badges
+            from services.showtimes import apply_showtimes_prefs
+            before_location = (
+                (prefs.showtimes_zip or ''),
+                int(prefs.showtimes_radius_miles or 6),
+            )
+            zip_error = apply_showtimes_prefs(
+                prefs,
+                request.form.get('showtimes_zip'),
+                request.form.get('showtimes_radius_miles'),
+            )
+            if zip_error:
+                flash(zip_error, 'danger')
+            elif (
+                (prefs.showtimes_zip or ''),
+                int(prefs.showtimes_radius_miles or 6),
+            ) != before_location:
+                invalidate_catalog_badges(current_user.id)
+
         prefs.updated_at = datetime.utcnow()
         new_genres = json.loads(g_json or '[]')
         new_keywords = json.loads(k_json or '[]')
@@ -466,6 +486,8 @@ def preferences():
         alert_new_user_login=bool(getattr(prefs, 'alert_new_user_login', True)),
         favorite_actors=favorite_actors,
         gcal=gcal,
+        showtimes_zip=(prefs.showtimes_zip or ''),
+        showtimes_radius=int(prefs.showtimes_radius_miles or 6),
     )
 
 

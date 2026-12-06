@@ -100,6 +100,8 @@ class Config:
 
     # TMDB Watch Providers (region US for MVP)
     TMDB_API_KEY = os.environ.get('TMDB_API_KEY', '')
+    # API Cinéma free plan (nearby theaters). Not the same as TMDB.
+    CINEMA_API_KEY = os.environ.get('CINEMA_API_KEY', '')
     TMDB_API_BASE = 'https://api.themoviedb.org/3'
     STREAMING_REGION = os.environ.get('STREAMING_REGION', 'US')
 

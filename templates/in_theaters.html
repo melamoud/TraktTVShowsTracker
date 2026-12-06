@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — {{ app_name }}{% endblock %}
+{% block content %}
+<script type="application/json" id="log-list-choices">{{ log_lists|tojson }}</script>
+{% set hw = 1 if hide_watched else 0 %}
+{% set hl = 1 if hide_lists else 0 %}
+{% set mo = 1 if match_only else 0 %}
+{% macro qs(page_n=None, per=None, hw_v=None, hl_v=None, mo_v=None, q_v=None) -%}
+page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not none else per_page }}&hide_watched={{ hw_v if hw_v is not none else hw }}&hide_lists={{ hl_v if hl_v is not none else hl }}&match_only={{ mo_v if mo_v is not none else mo }}{% set qq = q_v if q_v is not none else search_q %}{% if qq %}&q={{ qq|urlencode }}{% endif %}
+{%- endmacro %}
+{% macro pager(position) %}
+  {% if pages > 1 %}
+  <nav class="pager pill-row" aria-label="Pagination {{ position }}">
+    {% if page > 1 %}
+      <a class="pill" href="?{{ qs(page_n=page - 1) }}" aria-label="Previous page">&lt;</a>
+    {% else %}
+      <span class="pill disabled" aria-disabled="true">&lt;</span>
+    {% endif %}
+    {% for p in page_links %}
+      {% if p is none %}
+        <span class="pill ellipsis" aria-hidden="true">…</span>
+      {% elif p == page %}
+        <span class="pill on" aria-current="page">{{ p }}</span>
+      {% else %}
+        <a class="pill" href="?{{ qs(page_n=p) }}">{{ p }}</a>
+      {% endif %}
+    {% endfor %}
+    {% if page < pages %}
+      <a class="pill" href="?{{ qs(page_n=page + 1) }}" aria-label="Next page">&gt;</a>
+    {% else %}
+      <span class="pill disabled" aria-disabled="true">&gt;</span>
+    {% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}
+{% set heading = title %}
+{% set help_topic = 'in_theaters' %}
+{% include '_page_heading.html' %}
+
+<p class="muted">
+  Movies with a showtime in the next 7 days
+  {% if zip_code %}within {{ radius }} miles of {{ zip_code }}{% endif %}.
+  The nav badge is <strong>matches / new</strong>: purple preference matches over movies you have not watched, listed, or skipped.
+</p>
+
+<div class="toolbar">
+  <div class="pill-row">
+    {% if match_only %}
+      <span class="pill on" title="Only titles matching your Preferences genres or keywords (purple)">Matches only</span>
+      <a class="pill" href="?{{ qs(page_n=1, mo_v=0) }}">All titles</a>
+    {% else %}
+      <a class="pill" href="?{{ qs(page_n=1, mo_v=1) }}" title="Only titles matching your Preferences genres or keywords (purple)">Matches only</a>
+      <span class="pill on">All titles</span>
+    {% endif %}
+    {% for n in (10, 50, 100) %}
+      <a class="pill {% if per_page == n %}on{% endif %}" href="?{{ qs(page_n=1, per=n) }}">{{ n }} / page</a>
+    {% endfor %}
+    {% if hide_watched %}
+      <a class="pill" href="?{{ qs(page_n=1, hw_v=0) }}">Show watched</a>
+      <span class="pill on">Hiding watched</span>
+    {% else %}
+      <span class="pill on">Showing watched</span>
+      <a class="pill" href="?{{ qs(page_n=1, hw_v=1) }}">Hide watched</a>
+    {% endif %}
+    {% if hide_lists %}
+      <a class="pill" href="?{{ qs(page_n=1, hl_v=0) }}">Show list titles</a>
+      <span class="pill on">Hiding list titles</span>
+    {% else %}
+      <span class="pill on">Showing list titles</span>
+      <a class="pill" href="?{{ qs(page_n=1, hl_v=1) }}">Hide list titles</a>
+    {% endif %}
+  </div>
+  <div class="actions">
+    {% if zip_code %}
+    <a class="btn btn-small" data-loading data-loading-message="Refreshing theater times…"
+       href="?{{ qs(page_n=1) }}&refresh=1">Refresh</a>
+    {% endif %}
+  </div>
+  <form class="search-fields" method="get" action="" data-live-title-filter style="width:100%;">
+    <button class="sr-only" type="submit">Filter titles</button>
+    <input type="hidden" name="per_page" value="{{ per_page }}">
+    <input type="hidden" name="hide_watched" value="{{ hw }}">
+    <input type="hidden" name="hide_lists" value="{{ hl }}">
+    <input type="hidden" name="match_only" value="{{ mo }}">
+    <input type="hidden" name="page" value="1">
+    <label class="sr-only" for="theater-search-q">Filter titles</label>
+    <input class="search-input" id="theater-search-q" type="search" name="q" value="{{ search_q }}"
+           placeholder="Filter titles…" autocomplete="off">
+    <button class="btn btn-small" type="button" data-live-filter-clear {% if not search_q %}hidden{% endif %}>Clear</button>
+  </form>
+</div>
+
+{% if notice %}
+  <p class="flash warning">{{ notice }}</p>
+{% endif %}
+<p class="muted">{{ total }} movies · page {{ page }}/{{ pages }}</p>
+{{ pager('top') }}
+
+<div class="media-list">
+  {% for row in rows %}
+    {% set m = row.media %}
+    <article class="media-row {% if row.match.matched %}match{% endif %}"
+             {% if m %}data-media-type="movie" data-trakt-id="{{ m.trakt_id }}" data-title="{{ m.title|e }}"{% if m.year %} data-year="{{ m.year }}"{% endif %}{% endif %}>
+      <div class="media-poster-col">
+        {% if m %}
+        <a class="media-poster" href="{{ media_detail_url('movie', m.trakt_id) }}">
+          {% if m.poster_url %}
+            <img src="{{ m.poster_url }}" alt="" width="120" height="180" loading="lazy">
+          {% else %}
+            <div class="poster-missing-sm">No image</div>
+          {% endif %}
+        </a>
+        {% include '_avail_chips.html' %}
+        {% else %}
+        <div class="poster-missing-sm">No image</div>
+        {% endif %}
+      </div>
+      <div class="media-body">
+        <h2 class="media-title">
+          {% if m %}
+            <a href="{{ media_detail_url('movie', m.trakt_id) }}">{{ m.title }}{% if m.year %} ({{ m.year }}){% endif %}</a>
+          {% else %}
+            {{ row.title }}{% if row.year %} ({{ row.year }}){% endif %}
+          {% endif %}
+        </h2>
+        {% if not m %}
+          <div class="meta">Not on Trakt, so Log and lists are unavailable for this title.</div>
+        {% endif %}
+        {% if m %}
+          {% include '_trakt_rating.html' %}
+          {% if m.overview %}
+            <div class="row-overview">{{ m.overview[:320] }}{% if m.overview|length > 320 %}…{% endif %}</div>
+          {% endif %}
+          <div class="tags">
+            {% if row.match.matched %}<span class="tag match">Preference match</span>{% endif %}
+            {% if row.on_watchlist %}<span class="tag watchlist">Watchlist</span>{% endif %}
+            {% for name in row.list_names %}<span class="tag list">{{ name }}</span>{% endfor %}
+            {% if row.watched %}<span class="tag watched">Watched</span>{% endif %}
+            {% set rating = row.rating %}{% set favorited = row.favorited %}
+            {% include '_rate_favorite_tags.html' %}
+            {% for g in row.genres[:6] %}<span class="tag">{{ g }}</span>{% endfor %}
+          </div>
+          {% set found_on = row.found_on %}
+          {% set title = m.title %}
+          {% set year = m.year %}
+          {% include '_found_on_tags.html' %}
+          {% if row.match.reasons %}
+            <div class="meta">Match: {{ row.match.reasons|join(' · ') }}</div>
+          {% endif %}
+          {% set favorite_actors = row.favorite_actors %}
+          {% include '_favorite_actors_line.html' %}
+        {% endif %}
+        {% for theater in row.theaters %}
+          <div class="meta theater-block">
+            <strong>{{ theater.name }}</strong>
+            {% if theater.miles is not none %}
+              <span class="muted"> · {% if theater.miles < 0.1 %}&lt; 0.1 mi{% else %}{{ '%.1f'|format(theater.miles) }} mi{% endif %}</span>
+            {% elif theater.miles_label %}
+              <span class="muted"> · {{ theater.miles_label }}</span>
+            {% endif %}
+            {% if theater.address %}<span class="muted"> · {{ theater.address }}</span>{% endif %}
+            {% if theater.website %}
+              <a href="{{ theater.website }}" target="_blank" rel="noopener">Theater</a>
+            {% endif %}
+            {% if theater.maps_url %}
+              <a href="{{ theater.maps_url }}" target="_blank" rel="noopener">Maps</a>
+            {% endif %}
+            {% for day in theater.days %}
+              <div>{{ day.label }}:
+                {% for show in day.times %}
+                  {% if show.booking_url %}
+                    <a href="{{ show.booking_url }}" target="_blank" rel="noopener">{{ show.label }}</a>
+                  {% else %}
+                    {{ show.label }}
+                  {% endif %}{% if not loop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        {% if m %}
+        <div class="actions">
+          {% set media_type = 'movie' %}
+          <button class="btn btn-small btn-primary" type="button"
+                  data-action="log"
+                  data-media-type="movie"
+                  data-trakt-id="{{ m.trakt_id }}"
+                  data-title="{{ m.title|e }}"
+                  data-rating="{{ row.rating or '' }}">Log</button>
+          <button class="btn btn-small{% if not row.on_watchlist %} btn-primary{% endif %}" type="button"
+                  data-action="lists-edit"
+                  data-media-type="movie"
+                  data-trakt-id="{{ m.trakt_id }}"
+                  data-title="{{ m.title|e }}">Set lists…</button>
+          {% set rating = row.rating %}{% set favorited = row.favorited %}{% set trakt_id = m.trakt_id %}
+          {% include '_rate_favorite_actions.html' %}
+          {% if row.watched %}
+            <button class="btn btn-small" type="button" data-action="watched-remove" data-media-type="movie" data-trakt-id="{{ m.trakt_id }}">Unwatch</button>
+          {% else %}
+            <button class="btn btn-small" type="button" data-action="watched-add" data-media-type="movie" data-trakt-id="{{ m.trakt_id }}">Mark watched</button>
+          {% endif %}
+          {% set providers = row.providers %}
+          {% include '_found_on_button.html' %}
+          <button class="btn btn-small" type="button"
+                  data-action="theater-skip"
+                  data-media-type="movie"
+                  data-trakt-id="{{ m.trakt_id }}"
+                  data-title="{{ m.title|e }}"
+                  title="Remove this movie from In theaters. Trakt is not told.">Skip</button>
+          <button class="btn btn-small btn-danger" type="button"
+                  data-action="recommendation-hide"
+                  data-media-type="movie"
+                  data-trakt-id="{{ m.trakt_id }}"
+                  data-title="{{ m.title|e }}"
+                  title="Hide from Trakt recommendations (Not interested)">Hide recommendation</button>
+          {% if m.imdb_id %}<a class="btn btn-small" href="https://www.imdb.com/title/{{ m.imdb_id }}/" target="_blank" rel="noopener">IMDb</a>{% endif %}
+          {% if m.trailer_url %}<a class="btn btn-small" href="{{ m.trailer_url }}" target="_blank" rel="noopener">Trailer</a>{% endif %}
+          <a class="btn btn-small" href="https://trakt.tv/movies/{{ m.slug or m.trakt_id }}" target="_blank" rel="noopener">Trakt</a>
+        </div>
+        {% endif %}
+      </div>
+    </article>
+  {% else %}
+    {% if not notice %}
+      <p class="muted">No movies in this list. Show watched or list titles, or refresh the showtimes.</p>
+    {% endif %}
+  {% endfor %}
+</div>
+{{ pager('bottom') }}
+{% endblock %}

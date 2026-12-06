@@ -59,6 +59,7 @@ def catalog_nav_badges(user: User) -> dict[str, dict[str, int | str] | None]:
         'latest_shows': _count_latest(user, 'show'),
         'recommended_movies': _count_recs(user, 'movie'),
         'recommended_shows': _count_recs(user, 'show'),
+        'theaters': _count_theaters(user),
     }
     if use_cache:
         _cache[uid] = (now, result)
@@ -73,6 +74,7 @@ def catalog_badge_labels(user: User) -> dict[str, str | None]:
         'latest_shows_badge': _label(data.get('latest_shows')),
         'recommended_movies_badge': _label(data.get('recommended_movies')),
         'recommended_shows_badge': _label(data.get('recommended_shows')),
+        'theaters_badge': _label(data.get('theaters')),
     }
 
 
@@ -80,7 +82,9 @@ def catalog_badge_api_fields(user: User) -> dict[str, int]:
     """``/me`` ints; omitted when that badge is hidden."""
     out: dict[str, int] = {}
     data = catalog_nav_badges(user)
-    for key in ('latest_movies', 'latest_shows', 'recommended_movies', 'recommended_shows'):
+    for key in (
+        'latest_movies', 'latest_shows', 'recommended_movies', 'recommended_shows', 'theaters',
+    ):
         row = data.get(key)
         if not row:
             continue
@@ -209,6 +213,64 @@ def _count_latest(user: User, media_type: str) -> dict[str, int | str] | None:
     if y <= 0:
         return None
     x = sum(1 for m in remaining if match_preferences(m, user).get('matched'))
+    return _pack(x, y)
+
+
+def _count_theaters(user: User) -> dict[str, int | str] | None:
+    """Nearby showtimes still new: not watched, not listed, not skipped."""
+    import json
+
+    from models import ShowtimesCache
+    from services.dismissed_titles import THEATER_SKIPPED, dismissed_ids
+    from services.showtimes import clamp_radius
+
+    prefs = user.preferences
+    zip_code = (getattr(prefs, 'showtimes_zip', None) or '').strip()
+    if not zip_code:
+        return None
+    radius = clamp_radius(getattr(prefs, 'showtimes_radius_miles', None))
+    row = ShowtimesCache.query.filter_by(cache_key=f'{zip_code}:{radius}').first()
+    if row is None:
+        return None
+    try:
+        movies = json.loads(row.payload_json or '[]')
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(movies, list) or not movies:
+        return None
+    ids = []
+    for movie in movies:
+        if not isinstance(movie, dict) or not movie.get('trakt_id'):
+            continue
+        try:
+            ids.append(int(movie['trakt_id']))
+        except (TypeError, ValueError):
+            continue
+    if not ids:
+        return None
+    media_by_id = {
+        int(m.trakt_id): m
+        for m in CachedMedia.query.filter(
+            CachedMedia.media_type == 'movie',
+            CachedMedia.trakt_id.in_(ids),
+        ).all()
+    }
+    watched = _watched_ids(user.id, 'movie', ids)
+    listed = _listed_ids(user.id, 'movie', ids)
+    wishlisted = _watchlist_ids(user.id, 'movie', ids)
+    skipped = dismissed_ids(user.id, 'movie', THEATER_SKIPPED)
+    remaining = []
+    for tid in ids:
+        if tid in watched or tid in listed or tid in wishlisted or tid in skipped:
+            continue
+        media = media_by_id.get(tid)
+        if title_hidden_by_prefs(media, user):
+            continue
+        remaining.append(media)
+    y = len(remaining)
+    if y <= 0:
+        return None
+    x = sum(1 for m in remaining if m is not None and match_preferences(m, user).get('matched'))
     return _pack(x, y)
 
 

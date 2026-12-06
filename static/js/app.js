@@ -1540,6 +1540,10 @@ document.addEventListener('click', async function (ev) {
       showPageLoading('Setting marker…');
       await apiPost('/api/review-marker/' + mediaType + '/' + traktId, {});
       requestReload();
+    } else if (action === 'theater-skip') {
+      showPageLoading('Skipping…');
+      await apiPost('/api/theaters/' + mediaType + '/' + traktId + '/skip', {});
+      requestReload();
     } else if (action === 'recommendation-skip') {
       showPageLoading('Skipping…');
       await apiPost('/api/recommendations/' + mediaType + '/' + traktId + '/skip', {});

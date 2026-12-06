@@ -113,6 +113,11 @@ class UserPreference(db.Model):
     # Google Calendar reminder applied to every meeting this app creates.
     calendar_reminder_method = db.Column(db.String(16), default='popup', nullable=False)  # popup|email|none
     calendar_reminder_minutes = db.Column(db.Integer, default=1440, nullable=False)  # before midnight of the meeting day
+    # This user's nearby-theater search. Zip is geocoded into lat/lng when saved.
+    showtimes_zip = db.Column(db.String(16), default='', nullable=False)
+    showtimes_radius_miles = db.Column(db.Integer, default=6, nullable=False)
+    showtimes_lat = db.Column(db.Float)
+    showtimes_lng = db.Column(db.Float)
 
 
 class StreamingService(db.Model):
@@ -697,6 +702,17 @@ class GoogleOAuthState(db.Model):
     client_kind = db.Column(db.String(16), nullable=False)  # web | android
     expires_at = db.Column(db.DateTime, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ShowtimesCache(db.Model):
+    """Normalized nearby-theater snapshot for one zip and radius."""
+
+    __tablename__ = 'showtimes_cache'
+
+    id = db.Column(db.Integer, primary_key=True)
+    cache_key = db.Column(db.String(32), unique=True, nullable=False, index=True)
+    payload_json = db.Column(db.Text, default='[]')
+    fetched_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
 class AppMeta(db.Model):

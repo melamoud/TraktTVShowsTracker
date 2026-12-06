@@ -1,0 +1,600 @@
+"""
+Nearby movie showtimes from the free API Cinéma plan.
+
+Trakt and TMDB do not know which theater is playing a film, or at what time.
+This module geocodes a user's zip, asks that API for showtimes inside a mile
+radius, and keeps a local snapshot for 4 days. A later download asks only for
+days that are not already saved. The free plan allows 100 requests a week and
+a radius of 10 km (about 6 miles).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+from datetime import datetime, timedelta
+from urllib.parse import quote
+
+import requests
+from flask import current_app
+
+from models import CachedMedia, ShowtimesCache, db
+
+logger = logging.getLogger('app')
+
+API_BASE = 'https://api.api-cinema.com/v1'
+CACHE_DAYS = 4
+SHOW_DAYS = 7
+DEFAULT_RADIUS_MILES = 6
+MAX_RADIUS_MILES = 6
+# Free-plan page size, and how many pages one refresh may spend.
+PAGE_SIZE = 50
+MAX_PAGES = 6
+
+
+def api_key() -> str:
+    return (current_app.config.get('CINEMA_API_KEY') or '').strip()
+
+
+def clamp_radius(value) -> int:
+    """Keep a saved radius inside the free plan's 6 mile limit."""
+    try:
+        radius = int(value or DEFAULT_RADIUS_MILES)
+    except (TypeError, ValueError):
+        radius = DEFAULT_RADIUS_MILES
+    return max(1, min(radius, MAX_RADIUS_MILES))
+
+
+def miles_to_km(miles: float) -> float:
+    """API distance is kilometers. The free plan stops at 10 km."""
+    km = float(miles) * 1.60934
+    return max(1.0, min(km, 10.0))
+
+
+def geocode_us_zip(zip_code: str) -> tuple[float, float] | None:
+    """Return (lat, lng) for a US zip, or None when the zip is unknown."""
+    digits = ''.join(ch for ch in (zip_code or '') if ch.isdigit())
+    if len(digits) < 5:
+        return None
+    digits = digits[:5]
+    try:
+        resp = requests.get(f'https://api.zippopotam.us/us/{digits}', timeout=15)
+    except requests.RequestException as exc:
+        logger.warning('Zip geocode failed for %s: %s', digits, exc)
+        return None
+    if resp.status_code != 200:
+        return None
+    places = (resp.json() or {}).get('places') or []
+    if not places:
+        return None
+    try:
+        return float(places[0]['latitude']), float(places[0]['longitude'])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _cinema_point(cinema: dict) -> tuple[float | None, float | None, str]:
+    address = cinema.get('address') or ''
+    if isinstance(address, dict):
+        address = address.get('display_text') or ''
+    display = ', '.join(
+        part for part in (
+            str(address).strip(),
+            str(cinema.get('city') or '').strip(),
+            str(cinema.get('region') or '').strip(),
+            str(cinema.get('postalCode') or '').strip(),
+        ) if part
+    )
+    try:
+        lat = float(cinema.get('lat'))
+        lng = float(cinema.get('lng'))
+    except (TypeError, ValueError):
+        lat = lng = None
+    return lat, lng, display
+
+
+def _miles_between(lat1, lng1, lat2, lng2) -> float | None:
+    if None in (lat1, lng1, lat2, lng2):
+        return None
+    radius = 3958.8
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlmb = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
+    return radius * (2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
+
+
+def _maps_url(lat, lng, address: str, name: str) -> str:
+    if lat is not None and lng is not None:
+        query = f'{lat},{lng}'
+    else:
+        query = ', '.join(part for part in (name, address) if part)
+    return 'https://www.google.com/maps/search/?api=1&query=' + quote(query)
+
+
+def _clock(iso_text: str) -> tuple[str, str, str] | None:
+    """Return (sort key, day label, time label) in the cinema's own offset."""
+    try:
+        when = datetime.fromisoformat(str(iso_text))
+    except ValueError:
+        return None
+    day = when.strftime('%a %b ') + str(when.day)
+    clock = when.strftime('%I:%M %p').lstrip('0')
+    return when.strftime('%Y-%m-%d %H:%M'), day, clock
+
+
+def normalize_payload(payload: dict, *, center_lat: float, center_lng: float) -> list[dict]:
+    """Group showtimes into movies, each with theaters and show days."""
+    shows = payload.get('data') or payload.get('showtimes') or []
+    grouped: dict[str, dict] = {}
+    for show in shows:
+        if not isinstance(show, dict):
+            continue
+        movie = show.get('movie') if isinstance(show.get('movie'), dict) else {}
+        cinema = show.get('cinema') if isinstance(show.get('cinema'), dict) else {}
+        parsed = _clock(show.get('startsAt') or show.get('start_at') or '')
+        if parsed is None:
+            continue
+        sort_key, day_label, time_label = parsed
+        tmdb = movie.get('tmdbId') if movie.get('tmdbId') is not None else movie.get('tmdb_id')
+        movie_id = str(tmdb or movie.get('id') or show.get('movieId') or '')
+        cinema_id = str(cinema.get('id') or show.get('cinemaId') or '')
+        if not movie_id or not cinema_id:
+            continue
+        lat, lng, address = _cinema_point(cinema)
+        try:
+            year = int(movie.get('year')) if movie.get('year') is not None else None
+        except (TypeError, ValueError):
+            year = None
+        bucket = grouped.setdefault(movie_id, {
+            'isa_id': movie_id,
+            'title': movie.get('title') or 'Untitled',
+            'year': year,
+            'imdb_id': '',
+            'tmdb_id': tmdb,
+            'trakt_id': None,
+            'theaters': {},
+        })
+        theater = bucket['theaters'].setdefault(cinema_id, {
+            'id': cinema_id,
+            'name': cinema.get('name') or 'Theater',
+            'website': cinema.get('website') or cinema.get('ticketingLink') or '',
+            'address': address,
+            'maps_url': _maps_url(lat, lng, address, cinema.get('name') or ''),
+            'miles': _miles_between(center_lat, center_lng, lat, lng),
+            'slots': [],
+        })
+        theater['slots'].append({
+            'sort': sort_key,
+            'day': day_label,
+            'time': time_label,
+            'booking_url': (
+                show.get('bookingLink') or show.get('bookingUrl') or show.get('booking_link') or ''
+            ),
+        })
+
+    out = []
+    for movie in grouped.values():
+        theaters = []
+        for theater in movie['theaters'].values():
+            theater['slots'].sort(key=lambda slot: slot['sort'])
+            days = []
+            for slot in theater['slots']:
+                if not days or days[-1]['label'] != slot['day']:
+                    days.append({'label': slot['day'], 'times': []})
+                days[-1]['times'].append({
+                    'date': slot['sort'][:10],
+                    'label': slot['time'],
+                    'booking_url': slot['booking_url'],
+                })
+            theater['days'] = days
+            theater.pop('slots', None)
+            if theater['miles'] is not None:
+                theater['miles_label'] = (
+                    '< 0.1 mi' if theater['miles'] < 0.1 else f"{theater['miles']:.1f} mi"
+                )
+            else:
+                theater['miles_label'] = ''
+            theaters.append(theater)
+        theaters.sort(key=lambda row: (row['miles'] is None, row['miles'] or 0, row['name']))
+        movie['theaters'] = theaters
+        out.append(movie)
+    out.sort(key=lambda row: (row['title'] or '').lower())
+    return out
+
+
+def _cache_key(zip_code: str, radius: int) -> str:
+    return f'{zip_code}:{int(radius)}'
+
+
+def _parse_day(value) -> datetime.date | None:
+    text = str(value or '')[:10]
+    try:
+        return datetime.strptime(text, '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def _window(today):
+    """Inclusive first and last day of the 7-day list."""
+    return today, today + timedelta(days=SHOW_DAYS - 1)
+
+
+def _missing_range(today, coverage_through):
+    """
+    Days still to download.
+
+    ``None`` means the saved list already covers the next 7 days.
+    A saved list with no coverage date downloads the whole window once.
+    """
+    need_from, need_through = _window(today)
+    if coverage_through is None or coverage_through < today:
+        return need_from, need_through
+    start = coverage_through + timedelta(days=1)
+    if start > need_through:
+        return None
+    return start, need_through
+
+
+def _cache_is_fresh(fetched_at) -> bool:
+    if fetched_at is None:
+        return False
+    return fetched_at >= datetime.utcnow() - timedelta(days=CACHE_DAYS)
+
+
+def _read_cache(key: str):
+    """Return the row, movies, and the first and last day that download covered."""
+    row = ShowtimesCache.query.filter_by(cache_key=key).first()
+    if row is None:
+        return None, [], None, None
+    try:
+        data = json.loads(row.payload_json or '[]')
+    except json.JSONDecodeError:
+        return row, [], None, None
+    if isinstance(data, dict):
+        movies = data.get('movies') if isinstance(data.get('movies'), list) else []
+        return (
+            row,
+            movies,
+            _parse_day(data.get('coverage_from')),
+            _parse_day(data.get('coverage_through')),
+        )
+    if isinstance(data, list):
+        return row, data, None, None
+    return row, [], None, None
+
+
+def _save_cache(key: str, movies: list[dict], coverage_from, coverage_through) -> None:
+    blob = json.dumps({
+        'coverage_from': coverage_from.isoformat(),
+        'coverage_through': coverage_through.isoformat(),
+        'movies': movies,
+    })
+    row = ShowtimesCache.query.filter_by(cache_key=key).first()
+    if row is None:
+        db.session.add(ShowtimesCache(
+            cache_key=key, payload_json=blob, fetched_at=datetime.utcnow(),
+        ))
+    else:
+        row.payload_json = blob
+        row.fetched_at = datetime.utcnow()
+    db.session.commit()
+
+
+def _drop_before(movies: list[dict], today) -> list[dict]:
+    """Hide showtimes from days that have already passed. Undated rows stay."""
+    kept = []
+    for movie in movies:
+        theaters = []
+        for theater in movie.get('theaters') or []:
+            days = []
+            for day in theater.get('days') or []:
+                times = []
+                for show in day.get('times') or []:
+                    day_value = _parse_day(show.get('date'))
+                    if day_value is not None and day_value < today:
+                        continue
+                    times.append(show)
+                if times:
+                    days.append({'label': day.get('label'), 'times': times})
+            if days:
+                copy = dict(theater)
+                copy['days'] = days
+                theaters.append(copy)
+        if theaters:
+            copy = dict(movie)
+            copy['theaters'] = theaters
+            kept.append(copy)
+    return kept
+
+
+def _movie_key(movie: dict) -> str:
+    if movie.get('tmdb_id'):
+        return f"tmdb:{movie['tmdb_id']}"
+    if movie.get('isa_id'):
+        return f"id:{movie['isa_id']}"
+    return 'title:' + (movie.get('title') or '').lower()
+
+
+def _merge_movies(existing: list[dict], fresh: list[dict]) -> list[dict]:
+    """Add new showtimes. The same theater and clock time is stored once."""
+    by_movie: dict[str, dict] = {}
+    order: list[str] = []
+
+    def add(movie: dict) -> None:
+        key = _movie_key(movie)
+        if key not in by_movie:
+            by_movie[key] = {
+                'isa_id': movie.get('isa_id'),
+                'title': movie.get('title') or 'Untitled',
+                'year': movie.get('year'),
+                'imdb_id': movie.get('imdb_id') or '',
+                'tmdb_id': movie.get('tmdb_id'),
+                'trakt_id': movie.get('trakt_id'),
+                'theaters': {},
+            }
+            order.append(key)
+        bucket = by_movie[key]
+        if movie.get('trakt_id') and not bucket.get('trakt_id'):
+            bucket['trakt_id'] = movie['trakt_id']
+        if movie.get('title'):
+            bucket['title'] = movie['title']
+        for theater in movie.get('theaters') or []:
+            tkey = str(theater.get('id') or (theater.get('name') or '').lower())
+            slot = bucket['theaters'].setdefault(tkey, {
+                'id': theater.get('id'),
+                'name': theater.get('name') or 'Theater',
+                'website': theater.get('website') or '',
+                'address': theater.get('address') or '',
+                'maps_url': theater.get('maps_url') or '',
+                'miles': theater.get('miles'),
+                'miles_label': theater.get('miles_label') or '',
+                'days': [],
+                '_seen': set(),
+            })
+            if theater.get('miles') is not None:
+                slot['miles'] = theater['miles']
+                slot['miles_label'] = theater.get('miles_label') or slot['miles_label']
+            for day in theater.get('days') or []:
+                for show in day.get('times') or []:
+                    stamp = (show.get('date') or '', show.get('label') or '')
+                    if stamp in slot['_seen']:
+                        continue
+                    slot['_seen'].add(stamp)
+                    label = day.get('label')
+                    match = next((item for item in slot['days'] if item['label'] == label), None)
+                    if match is None:
+                        match = {'label': label, 'times': []}
+                        slot['days'].append(match)
+                    match['times'].append({
+                        'date': show.get('date'),
+                        'label': show.get('label'),
+                        'booking_url': show.get('booking_url') or '',
+                    })
+
+    for movie in existing:
+        add(movie)
+    for movie in fresh:
+        add(movie)
+    out = []
+    for key in order:
+        movie = by_movie[key]
+        theaters = []
+        for theater in movie['theaters'].values():
+            theater.pop('_seen', None)
+            theater['days'].sort(key=lambda day: (
+                _parse_day((day.get('times') or [{}])[0].get('date')) or datetime.min.date()
+            ).toordinal())
+            theaters.append(theater)
+        theaters.sort(key=lambda row: (row['miles'] is None, row['miles'] or 0, row['name']))
+        movie['theaters'] = theaters
+        out.append(movie)
+    return out
+
+
+def _fetch_pages(lat: float, lng: float, radius_miles: int, start, end) -> dict:
+    """Read showtimes from ``start`` through ``end``, inclusive. At most MAX_PAGES requests."""
+    key = api_key()
+    headers = {'Authorization': f'Bearer {key}'}
+    rows: list[dict] = []
+    offset = 0
+    for _ in range(MAX_PAGES):
+        params = {
+            'country': 'US',
+            'near': f'{lat:.5f},{lng:.5f}',
+            'radius_km': f'{miles_to_km(radius_miles):.1f}',
+            'from': start.isoformat(),
+            'to': end.isoformat(),
+            'include': 'movie,cinema',
+            'limit': PAGE_SIZE,
+            'offset': offset,
+        }
+        resp = requests.get(
+            f'{API_BASE}/showtimes', params=params, headers=headers, timeout=45,
+        )
+        if resp.status_code in (401, 403):
+            raise PermissionError(
+                'The showtimes key was rejected. Create a free key at api-cinema.com '
+                'and set CINEMA_API_KEY in .env.'
+            )
+        if resp.status_code == 429:
+            raise RuntimeError(
+                'The free showtimes allowance for this week is used up. It resets Monday.'
+            )
+        resp.raise_for_status()
+        body = resp.json() if resp.content else {}
+        page = body.get('data') if isinstance(body, dict) else None
+        if not isinstance(page, list) or not page:
+            break
+        rows.extend(row for row in page if isinstance(row, dict))
+        if len(page) < PAGE_SIZE:
+            break
+        offset += len(page)
+    return {'data': rows}
+
+
+def _attach_trakt(user, movies: list[dict]) -> None:
+    """Match each film to a local Trakt row, searching Trakt only for misses."""
+    from services.sync_jobs import upsert_cached_media
+    from services.trakt_client import api_request
+
+    for movie in movies:
+        imdb = movie.get('imdb_id') or ''
+        tmdb = movie.get('tmdb_id')
+        row = None
+        if imdb:
+            row = CachedMedia.query.filter_by(media_type='movie', imdb_id=imdb).first()
+            if row is None and imdb.startswith('tt'):
+                row = CachedMedia.query.filter_by(
+                    media_type='movie', imdb_id=imdb[2:],
+                ).first()
+        if row is None and tmdb:
+            try:
+                row = CachedMedia.query.filter_by(
+                    media_type='movie', tmdb_id=int(tmdb),
+                ).first()
+            except (TypeError, ValueError):
+                row = None
+        if row is None and tmdb and user is not None:
+            try:
+                hits = api_request(
+                    'GET',
+                    f'/search/tmdb/{int(tmdb)}',
+                    user=user,
+                    params={'type': 'movie', 'extended': 'full'},
+                ) or []
+            except Exception as exc:
+                logger.warning('Trakt lookup for tmdb %s failed: %s', tmdb, exc)
+                hits = []
+            if hits:
+                row = upsert_cached_media('movie', hits[0])
+        if row is None and imdb and user is not None:
+            try:
+                hits = api_request(
+                    'GET',
+                    f'/search/imdb/{imdb}',
+                    user=user,
+                    params={'type': 'movie', 'extended': 'full'},
+                ) or []
+            except Exception as exc:
+                logger.warning('Trakt lookup for %s failed: %s', imdb, exc)
+                hits = []
+            if hits:
+                row = upsert_cached_media('movie', hits[0])
+        if row is not None:
+            movie['trakt_id'] = int(row.trakt_id)
+    db.session.commit()
+
+
+def apply_showtimes_prefs(prefs, zip_raw, radius_raw) -> str | None:
+    """Store this user's zip and radius. Returns an error message, or None."""
+    zip_code = ''.join(ch for ch in (zip_raw or '') if ch.isdigit())[:5]
+    try:
+        radius = int(radius_raw or DEFAULT_RADIUS_MILES)
+    except (TypeError, ValueError):
+        return 'Theater radius must be from 1 to 6 miles.'
+    if radius < 1 or radius > MAX_RADIUS_MILES:
+        return 'Theater radius must be from 1 to 6 miles.'
+    if zip_code and len(zip_code) != 5:
+        return 'Theater zip must be 5 digits.'
+    if not zip_code:
+        prefs.showtimes_zip = ''
+        prefs.showtimes_radius_miles = radius
+        prefs.showtimes_lat = None
+        prefs.showtimes_lng = None
+        return None
+    changed = (
+        zip_code != (prefs.showtimes_zip or '')
+        or radius != int(prefs.showtimes_radius_miles or DEFAULT_RADIUS_MILES)
+        or prefs.showtimes_lat is None
+    )
+    if changed:
+        point = geocode_us_zip(zip_code)
+        if point is None:
+            return f'Could not find coordinates for zip {zip_code}.'
+        prefs.showtimes_lat, prefs.showtimes_lng = point
+    prefs.showtimes_zip = zip_code
+    prefs.showtimes_radius_miles = radius
+    return None
+
+
+def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
+    """
+    Return ``{notice, zip, radius, movies}`` for this user's zip.
+
+    ``notice`` is set when that user still needs a zip, or the server has no API key.
+    """
+    zip_code = (getattr(prefs, 'showtimes_zip', None) or '').strip()
+    try:
+        radius = clamp_radius(getattr(prefs, 'showtimes_radius_miles', None))
+    except (TypeError, ValueError):
+        radius = DEFAULT_RADIUS_MILES
+    result = {'notice': '', 'zip': zip_code, 'radius': radius, 'movies': []}
+    if not zip_code:
+        result['notice'] = 'Set your US zip under Preferences before this page can list theaters.'
+        return result
+    if not api_key():
+        result['notice'] = (
+            'Showtimes need a free key. Create a free account at api-cinema.com, '
+            'put the key in .env as CINEMA_API_KEY, and restart.'
+        )
+        return result
+    lat = getattr(prefs, 'showtimes_lat', None)
+    lng = getattr(prefs, 'showtimes_lng', None)
+    if lat is None or lng is None:
+        point = geocode_us_zip(zip_code)
+        if point is None:
+            result['notice'] = f'Could not find coordinates for zip {zip_code}.'
+            return result
+        lat, lng = point
+        prefs.showtimes_lat = lat
+        prefs.showtimes_lng = lng
+        db.session.commit()
+
+    key = _cache_key(zip_code, radius)
+    today = datetime.utcnow().date()
+    need_from, need_through = _window(today)
+    row, movies, _cov_from, cov_through = _read_cache(key)
+    testing = bool(current_app.config.get('TESTING'))
+    if testing:
+        result['movies'] = _drop_before(movies, today)
+        return result
+    fresh = row is not None and _cache_is_fresh(row.fetched_at)
+    if not force and fresh:
+        result['movies'] = _drop_before(movies, today)
+        return result
+    fetch = _missing_range(today, cov_through)
+    if fetch is None:
+        if row is not None and not fresh:
+            row.fetched_at = datetime.utcnow()
+            db.session.commit()
+        result['movies'] = _drop_before(movies, today)
+        return result
+    try:
+        payload = _fetch_pages(float(lat), float(lng), radius, fetch[0], fetch[1])
+        fresh_movies = normalize_payload(payload, center_lat=float(lat), center_lng=float(lng))
+        _attach_trakt(user, fresh_movies)
+        if cov_through is None or cov_through < today:
+            merged = _drop_before(fresh_movies, today)
+        else:
+            merged = _drop_before(_merge_movies(movies, fresh_movies), today)
+        _save_cache(key, merged, need_from, need_through)
+        try:
+            from services.catalog_badges import invalidate_catalog_badges
+            if user is not None and getattr(user, 'id', None) is not None:
+                invalidate_catalog_badges(int(user.id))
+        except Exception:
+            logger.warning('Could not refresh the In theaters badge', exc_info=True)
+        result['movies'] = merged
+    except PermissionError as exc:
+        result['notice'] = str(exc)
+        result['movies'] = _drop_before(movies, today)
+    except Exception as exc:
+        logger.warning('Showtimes fetch failed: %s', exc)
+        if movies:
+            result['notice'] = 'Theater times could not be refreshed. Showing the last saved list.'
+            result['movies'] = _drop_before(movies, today)
+        else:
+            result['notice'] = 'Theater times could not be loaded. Try Refresh later.'
+    return result

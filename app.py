@@ -115,6 +115,7 @@ def create_app(config_object=Config):
         latest_shows_badge = None
         recommended_movies_badge = None
         recommended_shows_badge = None
+        theaters_badge = None
         user_service_names = []
         found_on_service_choices = []
         found_on_service_urls = {}
@@ -137,6 +138,7 @@ def create_app(config_object=Config):
                 latest_shows_badge = labels.get('latest_shows_badge')
                 recommended_movies_badge = labels.get('recommended_movies_badge')
                 recommended_shows_badge = labels.get('recommended_shows_badge')
+                theaters_badge = labels.get('theaters_badge')
             except Exception:
                 app.logger.exception('Catalog nav badges failed')
             owned = (
@@ -167,6 +169,7 @@ def create_app(config_object=Config):
             'latest_shows_badge': latest_shows_badge,
             'recommended_movies_badge': recommended_movies_badge,
             'recommended_shows_badge': recommended_shows_badge,
+            'theaters_badge': theaters_badge,
             'user_streaming_service_names': user_service_names,
             'found_on_service_choices': found_on_service_choices,
             'found_on_service_urls': found_on_service_urls,
@@ -326,6 +329,24 @@ def _ensure_schema(app):
                 alters.append(
                     'ALTER TABLE user_preferences ADD COLUMN calendar_reminder_minutes '
                     'INTEGER DEFAULT 1440 NOT NULL'
+                )
+            if 'showtimes_zip' not in cols:
+                alters.append(
+                    "ALTER TABLE user_preferences ADD COLUMN showtimes_zip "
+                    "VARCHAR(16) DEFAULT '' NOT NULL"
+                )
+            if 'showtimes_radius_miles' not in cols:
+                alters.append(
+                    'ALTER TABLE user_preferences ADD COLUMN showtimes_radius_miles '
+                    'INTEGER DEFAULT 6 NOT NULL'
+                )
+            if 'showtimes_lat' not in cols:
+                alters.append(
+                    'ALTER TABLE user_preferences ADD COLUMN showtimes_lat FLOAT'
+                )
+            if 'showtimes_lng' not in cols:
+                alters.append(
+                    'ALTER TABLE user_preferences ADD COLUMN showtimes_lng FLOAT'
                 )
             if alters:
                 with db.engine.begin() as conn:

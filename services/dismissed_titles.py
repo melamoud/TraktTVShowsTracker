@@ -21,6 +21,7 @@ from models import CachedMedia, User, UserDismissedTitle, db
 NOT_INTERESTED = 'not_interested'
 REVIEWED = 'reviewed'
 RECS_SKIPPED = 'recs_skipped'
+THEATER_SKIPPED = 'theater_skipped'
 
 _FEED_SOURCE = 'trakt_db_updates'
 
@@ -46,6 +47,19 @@ def record_recs_skipped(user_id: int, media_type: str, trakt_id: int) -> None:
         db.session.add(UserDismissedTitle(
             user_id=user_id, media_type=media_type,
             trakt_id=int(trakt_id), reason=RECS_SKIPPED,
+        ))
+
+
+def record_theater_skipped(user_id: int, media_type: str, trakt_id: int) -> None:
+    """Drop a title from In theaters. Local only — Trakt is not told."""
+    exists = UserDismissedTitle.query.filter_by(
+        user_id=user_id, media_type=media_type,
+        trakt_id=int(trakt_id), reason=THEATER_SKIPPED,
+    ).first()
+    if exists is None:
+        db.session.add(UserDismissedTitle(
+            user_id=user_id, media_type=media_type,
+            trakt_id=int(trakt_id), reason=THEATER_SKIPPED,
         ))
 
 
