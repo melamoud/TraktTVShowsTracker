@@ -24,7 +24,7 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 - **More filters** — year range, actor (jumps to Search), and genres (any selected); remembered for this page. **Hide these countries** in Preferences drops those titles here, same as hidden genres
 - **Upcoming / Theater window / Streaming** — same availability chips/filters as My / Latest
 
-The recommendation list is refreshed in the background on the admin **Trakt read cache** interval (default every 2 hours; set it to 24 for daily). Opening this page uses that local copy. Trakt is called on open only when the copy is older than that interval, or when you click **Refresh**. The nav badge is that same warmed list, so it should already match what you see here. Wishlist/watched **tags** always come from the same local title state as My / Latest, so a watch on another screen shows up here immediately.
+The recommendation list is refreshed in the background on the admin **Trakt read cache** interval (default every 2 hours; set it to 24 for daily). Opening this page uses that local copy. Trakt is called on open only when the copy is older than that interval, or when you click **Refresh**. The nav badge is that same warmed list. Adding a title to a list or marking it watched updates the badge on the next load. **Refresh** reloads Trakt and the badge together. Wishlist/watched **tags** always come from the same local title state as My / Latest, so a watch on another screen shows up here immediately.
 
 ## Highlights
 

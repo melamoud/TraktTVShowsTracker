@@ -250,6 +250,44 @@ def test_recs_cache_miss_omits_badge(app, user):
         assert badges['recommended_shows'] is None
 
 
+def test_list_write_drops_stale_recs_badge(app, user):
+    """A list save must not leave the previous matches/remaining on screen."""
+    with app.app_context():
+        invalidate_catalog_badges()
+        _set_genres(user, ['Drama'])
+        year = discovery_year_cutoff()
+        db.session.add(CachedMedia(
+            media_type='show', trakt_id=501, title='Matched',
+            year=year, genres_json=json.dumps(['Drama']),
+        ))
+        db.session.add(CachedMedia(
+            media_type='show', trakt_id=502, title='Other',
+            year=year, genres_json=json.dumps(['Comedy']),
+        ))
+        save_recommendations_cache(user, 'show', None, [
+            _rec_entry('show', 501, 'Matched'),
+            _rec_entry('show', 502, 'Other'),
+        ])
+        db.session.commit()
+        app.config['TESTING'] = False
+        try:
+            invalidate_catalog_badges()
+            assert catalog_nav_badges(_user(user))['recommended_shows']['label'] == '1/2'
+            db.session.add(UserListMembership(
+                user_id=user, media_type='show', trakt_id=501, list_id='55',
+            ))
+            db.session.commit()
+            assert catalog_nav_badges(_user(user))['recommended_shows']['label'] == '1/2'
+            from services.user_media_sync import note_user_media_write
+            with patch('services.user_media_sync.get_last_activities', return_value={}):
+                note_user_media_write(_user(user), media_types=('show',), aspects=('lists',))
+            row = catalog_nav_badges(_user(user))['recommended_shows']
+            assert row['label'] == '0/1'
+        finally:
+            app.config['TESTING'] = True
+            invalidate_catalog_badges()
+
+
 def test_recs_hides_watched_lists_and_wishlist(app, user):
     with app.app_context():
         invalidate_catalog_badges()

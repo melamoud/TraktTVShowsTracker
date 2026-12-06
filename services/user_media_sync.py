@@ -271,6 +271,13 @@ def note_user_media_write(
     ``aspects`` / ``media_types`` are accepted for call-site compatibility.
     """
     try:
+        from services.catalog_badges import invalidate_catalog_badges
+        uid = getattr(user, 'id', None)
+        if uid is not None:
+            invalidate_catalog_badges(int(uid))
+    except Exception:
+        logger.warning('Could not drop nav badge cache after a media write', exc_info=True)
+    try:
         bump_user_sync_stamp(user)
         try:
             activities = get_last_activities(user)

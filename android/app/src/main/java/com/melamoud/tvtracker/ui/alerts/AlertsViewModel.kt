@@ -233,6 +233,7 @@ class AlertsViewModel(
         _state.value = _state.value.copy(listsDialog = null)
         viewModelScope.launch {
             repo.listsSet(dialog.item.mediaType ?: "movie", dialog.item.traktId, selected)
+            onUnread(repo.alertCounts())
             reload()
         }
     }

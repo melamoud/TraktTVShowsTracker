@@ -70,6 +70,7 @@ class RecommendedMediaViewModel(
         val seq = ++loadSeq
         viewModelScope.launch {
             val s = _state.value
+            val refreshNav = s.refresh
             _state.value = s.copy(loading = true, error = null)
             val result = repo.recommendations(
                 kind = kind,
@@ -88,6 +89,7 @@ class RecommendedMediaViewModel(
                 countries = s.countries.takeIf { persistCountries },
             )
             if (seq != loadSeq) return@launch
+            if (refreshNav) onUnread(repo.alertCounts())
             _state.value = result.fold(
                 onSuccess = {
                     _state.value.copy(
@@ -272,6 +274,7 @@ class RecommendedMediaViewModel(
                 onUnread(repo.alertCounts())
             }
             if (rating != null) repo.rating(mt, dialog.item.traktId, rating)
+            onUnread(repo.alertCounts())
             reload()
         }
     }
@@ -292,6 +295,7 @@ class RecommendedMediaViewModel(
         _state.value = _state.value.copy(listsDialog = null)
         viewModelScope.launch {
             repo.listsSet(mediaType, dialog.item.traktId, selected)
+            onUnread(repo.alertCounts())
             reload()
         }
     }

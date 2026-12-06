@@ -310,6 +310,7 @@ class LatestMediaViewModel(
                 onUnread(repo.alertCounts())
             }
             if (rating != null) repo.rating(mt, dialog.item.traktId, rating)
+            onUnread(repo.alertCounts())
             reload()
         }
     }
@@ -330,6 +331,7 @@ class LatestMediaViewModel(
         _state.value = _state.value.copy(listsDialog = null)
         viewModelScope.launch {
             repo.listsSet(mediaType, dialog.item.traktId, selected)
+            onUnread(repo.alertCounts())
             reload()
         }
     }

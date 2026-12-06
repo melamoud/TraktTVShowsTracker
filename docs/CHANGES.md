@@ -1,5 +1,12 @@
 # Changes log
 
+## 2026-12-06 — Rec nav badge updates when a title is listed
+
+- Adding a title to a list or marking it watched clears the nav-badge cache, so Rec shows/movies no longer keep the old **matches / remaining** count
+- **Refresh** on Recommended reloads Trakt and recomputes that badge
+- Android **1.0.41** reloads the same badge after **Log**, **Set lists**, or **Refresh**
+- Updated [Recommended movies](help/user/recommended_movies.md) and [Android app](help/user/android.md)
+
 ## 2026-12-05 — Log a title from Latest and Recommendations
 
 - **Log** on a Latest or Recommended card opens one dialog. Lists use the same checkboxes as **Set lists…**, including **Apply my defaults** and **Remove from all lists**, plus mark watched and a rating. Save stores them together, so the card does not leave after the first action. **Set lists…** itself is unchanged

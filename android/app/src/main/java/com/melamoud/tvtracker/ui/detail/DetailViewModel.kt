@@ -121,6 +121,7 @@ class DetailViewModel(
         _state.value = _state.value.copy(listsDialog = null)
         viewModelScope.launch {
             repo.listsSet(mediaType, traktId, selected)
+            onUnread(repo.alertCounts())
             reload()
         }
     }

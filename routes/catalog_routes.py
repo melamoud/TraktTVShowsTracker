@@ -905,6 +905,8 @@ def _recommendations_page_data(media_type: str) -> dict:
             )
         else:
             flash('Could not load recommendations from Trakt right now.', 'warning')
+    if force_recs:
+        _invalidate_catalog_badges()
 
     # Deduplicate while preserving Trakt order.
     seen_ids: set[int] = set()
