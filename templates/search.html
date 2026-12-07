@@ -8,9 +8,12 @@
 {% set _countries = filter_countries|default([]) %}
 {% set _actor_q = actor_q|default('') %}
 {% set _actor_id = actor_id|default('') %}
+{% set assign_isa = assign_isa|default('') %}
+{% set assign_title = assign_title|default('') %}
 {% set has_search = q or actor_name %}
 {% macro qs(page_n=None, type_v=None, q_v=None, hw_v=None, hl_v=None, actor_v=None, actor_q_v=None) -%}
 page={{ page_n if page_n is not none else page }}&type={{ type_v if type_v is not none else search_type }}&hide_watched={{ hw_v if hw_v is not none else hw }}&hide_lists={{ hl_v if hl_v is not none else hl }}&q={{ (q_v if q_v is not none else q)|urlencode }}{%- if actor_v is not none -%}{%- if actor_v -%}&actor={{ actor_v }}{%- endif -%}{%- elif _actor_id -%}&actor={{ _actor_id }}{%- endif -%}{%- if actor_q_v is not none -%}{%- if actor_q_v -%}&actor_q={{ actor_q_v|urlencode }}{%- endif -%}{%- elif _actor_q -%}&actor_q={{ _actor_q|urlencode }}{%- endif -%}{%- if _year -%}&year={{ _year|urlencode }}{%- endif -%}{%- for g in _genres -%}&genre={{ g|urlencode }}{%- endfor -%}{%- for c in _countries -%}&country={{ c }}{%- endfor -%}
+{%- if assign_isa -%}&assign_isa={{ assign_isa|urlencode }}&assign_title={{ assign_title|urlencode }}{%- endif -%}
 {%- endmacro %}
 {% macro pager(position) %}
   {% if pages > 1 and has_search %}
@@ -51,6 +54,10 @@ page={{ page_n if page_n is not none else page }}&type={{ type_v if type_v is no
     <input type="hidden" name="type" value="{{ search_type }}">
     <input type="hidden" name="hide_watched" value="{{ hw }}">
     <input type="hidden" name="hide_lists" value="{{ hl }}">
+    {% if assign_isa %}
+      <input type="hidden" name="assign_isa" value="{{ assign_isa }}">
+      <input type="hidden" name="assign_title" value="{{ assign_title }}">
+    {% endif %}
     <button class="btn btn-primary btn-small" type="submit">Search</button>
     {% if has_search or actor_missing or _actor_q or _actor_id %}
       <a class="btn btn-small" href="{{ url_for('catalog.search', type=search_type, hide_watched=hw, hide_lists=hl) }}">Clear</a>
@@ -113,6 +120,9 @@ page={{ page_n if page_n is not none else page }}&type={{ type_v if type_v is no
     {% if _genres %} · {{ _genres|join(', ') }}{% endif %}
     {% if pages > 1 %} · page {{ page }}/{{ pages }}{% endif %}.
   </p>
+  {% if assign_isa %}
+    <p class="flash">Pick the Trakt movie for <strong>{{ assign_title or 'this listing' }}</strong>. Use this title saves it on the In theaters card.</p>
+  {% endif %}
   {{ pager('top') }}
 
   <div class="media-list">
@@ -201,6 +211,14 @@ page={{ page_n if page_n is not none else page }}&type={{ type_v if type_v is no
           {% set favorite_actors = row.favorite_actors %}
           {% include '_favorite_actors_line.html' %}
           <div class="actions">
+            {% if assign_isa and media_type == 'movie' %}
+              <form method="post" action="{{ url_for('catalog.assign_theater_listing') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="isa_id" value="{{ assign_isa }}">
+                <input type="hidden" name="trakt_id" value="{{ m.trakt_id }}">
+                <button class="btn btn-small btn-primary" type="submit">Use this title</button>
+              </form>
+            {% endif %}
             {% if media_type == 'show' %}
               <button class="btn btn-small btn-primary" type="button"
                       data-action="progress-open"

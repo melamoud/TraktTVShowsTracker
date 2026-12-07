@@ -56,6 +56,7 @@ fun TheatersMediaScreen(
     viewModel: TheatersMediaViewModel,
     baseUrl: String,
     onOpenDetail: (String, Int) -> Unit,
+    onSearchTitle: (String, String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val visibleItems = state.items.filterByTitle(state.query)
@@ -140,6 +141,7 @@ fun TheatersMediaScreen(
                             onTrailer = item.trailerUrl?.takeIf { onTrakt }?.let { { uriHandler.openUri(it) } },
                             onTrakt = if (onTrakt) {{ uriHandler.openUri("https://trakt.tv/movies/${item.slug ?: item.traktId}") }} else null,
                             onOpen = if (onTrakt) {{ onOpenDetail("movie", item.traktId) }} else null,
+                            onSearch = if (onTrakt) null else {{ onSearchTitle(item.title, item.listingId) }},
                         )
                     }
                     if (state.pages > 1) {

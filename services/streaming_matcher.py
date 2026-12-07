@@ -169,9 +169,14 @@ def filter_visible_list_ids(user: User, list_ids: Iterable[str]) -> list[str]:
 
 
 def user_has_match_prefs(user: User) -> bool:
-    """True when the user has at least one genre or keyword for purple matching."""
+    """True when genres, keywords, or a favorite actor can turn a title purple."""
     genres, keywords = get_user_genres_keywords(user)
-    return bool(genres or keywords)
+    if genres or keywords:
+        return True
+    if not user or not getattr(user, 'id', None):
+        return False
+    from models import UserFavoriteActor
+    return UserFavoriteActor.query.filter_by(user_id=user.id).first() is not None
 
 
 def user_needs_prefs_reminder(user: User) -> bool:
@@ -327,22 +332,45 @@ def media_genres(media: CachedMedia) -> list[str]:
     return _parse_json_list(media.genres_json)
 
 
-def match_preferences(media: CachedMedia, user: User) -> dict:
+def _favorite_actor_names_for_match(user: User, media: CachedMedia) -> list[str]:
+    """Names from the saved cast. One lookup per user for the rest of the request."""
+    if not user or not getattr(user, 'id', None) or not getattr(media, 'id', None):
+        return []
+    try:
+        from flask import g, has_app_context
+        if not has_app_context():
+            return []
+        slot = getattr(g, '_fav_actor_index', None)
+        if slot is None or slot[0] != user.id:
+            from services.cast_service import favorite_actor_names_index
+            slot = (user.id, favorite_actor_names_index(user))
+            g._fav_actor_index = slot
+        return list(slot[1].get(int(media.id), []))
+    except Exception:
+        return []
+
+
+def match_preferences(media: CachedMedia, user: User, *, include_actors: bool = True) -> dict:
     """
     Compute preference match highlights for a media item.
 
-    Purple highlight is genres + keywords only (not streaming services —
-    those flood the feed with false positives).
+    Purple highlight is genres, keywords, and a favorite actor in the saved
+    cast. Streaming services stay out — those flood the feed with false
+    positives.
 
-    Returns dict with keys: matched (bool), genres, keywords, streaming, reasons.
-    ``streaming`` is always empty (kept for template/API compatibility).
+    ``include_actors=False`` is the favorite-actor alert filter, which still
+    means genres and keywords only.
+
+    Returns dict with keys: matched (bool), genres, keywords, actors,
+    streaming, reasons. ``streaming`` is always empty (kept for compatibility).
     """
-    # A hidden genre wins over liked genres and keywords: no purple match.
+    # A hidden genre wins over liked genres, keywords, and actors: no purple match.
     if title_hidden_by_prefs(media, user):
         return {
             'matched': False,
             'genres': [],
             'keywords': [],
+            'actors': [],
             'streaming': [],
             'reasons': [],
         }
@@ -365,16 +393,22 @@ def match_preferences(media: CachedMedia, user: User) -> dict:
         if k.lower() in text_blob
     ]
 
+    actor_names = (
+        _favorite_actor_names_for_match(user, media) if include_actors else []
+    )
     reasons = []
     if matched_genres:
         reasons.append('genres: ' + ', '.join(matched_genres))
     if matched_keywords:
         reasons.append('keywords: ' + ', '.join(matched_keywords))
+    if actor_names:
+        reasons.append('favorite actors: ' + ', '.join(actor_names))
 
     return {
         'matched': bool(reasons),
         'genres': matched_genres,
         'keywords': matched_keywords,
+        'actors': actor_names,
         'streaming': [],
         'reasons': reasons,
     }

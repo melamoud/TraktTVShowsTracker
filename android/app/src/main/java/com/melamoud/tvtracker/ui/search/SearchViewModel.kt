@@ -47,6 +47,8 @@ data class SearchUiState(
     val actorSearchQuery: String = "",
     val actorSearchResults: List<PersonDto> = emptyList(),
     val actorSearchLoading: Boolean = false,
+    val assignListingId: String = "",
+    val assigned: Boolean = false,
 )
 
 class SearchViewModel(
@@ -88,6 +90,39 @@ class SearchViewModel(
     fun searchActor(traktId: Int, name: String) {
         _state.value = _state.value.copy(actorId = traktId, actorName = name, query = "")
         search()
+    }
+
+    fun beginTitleSearch(title: String, listingId: String = "") {
+        val trimmed = title.trim()
+        if (trimmed.length < 2) return
+        _state.value = _state.value.copy(
+            query = trimmed,
+            type = "movie",
+            actorId = null,
+            actorName = "",
+            actorSearchQuery = "",
+            actorSearchResults = emptyList(),
+            assignListingId = listingId.trim(),
+            assigned = false,
+        )
+        search()
+    }
+
+    fun consumeAssigned() {
+        _state.value = _state.value.copy(assigned = false, assignListingId = "")
+    }
+
+    fun assignListing(item: MediaItemDto) {
+        val listingId = _state.value.assignListingId
+        if (listingId.isBlank() || item.traktId <= 0) return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(loading = true, error = null)
+            repo.assignTheaterListing(listingId, item.traktId).onSuccess {
+                _state.value = _state.value.copy(loading = false, assigned = true)
+            }.onFailure {
+                _state.value = _state.value.copy(loading = false, error = it.message)
+            }
+        }
     }
 
     fun beginActorNameSearch(name: String) {

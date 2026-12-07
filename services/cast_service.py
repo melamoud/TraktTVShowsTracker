@@ -282,6 +282,42 @@ def favorite_actor_trakt_ids(user: User) -> set[int]:
 _FAV_ACTOR_ID_CHUNK = 500
 
 
+def favorite_actor_names_index(user: User) -> dict[int, list[str]]:
+    """Every cached title whose saved cast includes one of this user's favorites."""
+    if not user or not getattr(user, 'id', None):
+        return {}
+    if UserFavoriteActor.query.filter_by(user_id=user.id).first() is None:
+        return {}
+    rows = (
+        db.session.query(MediaCastMember.cached_media_id, CachedPerson.name)
+        .join(CachedPerson, CachedPerson.id == MediaCastMember.person_id)
+        .join(
+            UserFavoriteActor,
+            UserFavoriteActor.person_id == MediaCastMember.person_id,
+        )
+        .filter(UserFavoriteActor.user_id == user.id)
+        .order_by(
+            MediaCastMember.cached_media_id.asc(),
+            MediaCastMember.sort_order.asc(),
+            MediaCastMember.id.asc(),
+        )
+        .all()
+    )
+    out: dict[int, list[str]] = {}
+    seen: dict[int, set[str]] = {}
+    for media_id, name in rows:
+        label = (name or '').strip()
+        if not label:
+            continue
+        fold = label.casefold()
+        bucket = seen.setdefault(int(media_id), set())
+        if fold in bucket:
+            continue
+        bucket.add(fold)
+        out.setdefault(int(media_id), []).append(label)
+    return out
+
+
 def favorite_actor_names_by_media(user: User, media_ids) -> dict[int, list[str]]:
     """
     Map CachedMedia.id to this user's favorite-actor names, in cast order.

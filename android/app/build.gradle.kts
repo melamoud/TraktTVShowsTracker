@@ -12,8 +12,8 @@ android {
         applicationId = "com.melamoud.tvtracker"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.0.43"
+        versionCode = 47
+        versionName = "1.0.46"
         buildConfigField("String", "BASE_URL", "\"https://tvtracker.melamoud.com:8300\"")
     }
 

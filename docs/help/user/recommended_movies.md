@@ -17,7 +17,7 @@ Genre tabs come from **your Preferences genres** (plus **All**). Selecting a gen
 - **Hide list titles** (default on) — drop titles already on your Wishlist or any personal list  
 - **Hide watched** (default on) — drop titles you’ve already watched  
 - **On my services** — keep only titles TMDB lists on a streaming service you marked in Preferences  
-- **Matches only** — purple genre/keyword preference matches only  
+- **Matches only** — purple preference matches only (a genre, a keyword, or a favorite actor in the saved cast)  
 - Hidden genres from Preferences are always dropped (even with Matches only off)  
 - **10 / 50 / 100** per page  
 - **Filter titles…** — as you type, keep recommendations whose title contains that text, across every page (not remembered)

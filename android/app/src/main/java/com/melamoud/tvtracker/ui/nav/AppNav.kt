@@ -112,6 +112,7 @@ fun AppNav(
         currentRoute?.startsWith("detail/") != true
     val alertCounts by container.alertCounts.collectAsStateWithLifecycle()
     val pendingActor by container.pendingActorSearch.collectAsStateWithLifecycle()
+    val pendingTitle by container.pendingTitleSearch.collectAsStateWithLifecycle()
     val pendingOpen by container.pendingOpen.collectAsStateWithLifecycle()
     val onUnread = container::setAlertCounts
 
@@ -134,6 +135,10 @@ fun AppNav(
     }
     fun openActorNameSearch(name: String) {
         container.requestActorNameSearch(name)
+        goSearch()
+    }
+    fun openTitleSearch(title: String, listingId: String) {
+        container.requestTitleSearch(title, listingId)
         goSearch()
     }
 
@@ -382,6 +387,15 @@ fun AppNav(
                     container.baseUrl,
                     pendingActor = pendingActor,
                     onConsumeActor = container::consumePendingActorSearch,
+                    pendingTitle = pendingTitle,
+                    onConsumeTitle = container::consumePendingTitleSearch,
+                    onAssigned = {
+                        navController.navigate("theaters") {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onProgress = ::openProgress,
                     onOpenDetail = ::openDetail,
                 )
@@ -436,6 +450,7 @@ fun AppNav(
                     vm,
                     container.baseUrl,
                     onOpenDetail = ::openDetail,
+                    onSearchTitle = ::openTitleSearch,
                 )
             }
             composable("recommended_shows") {

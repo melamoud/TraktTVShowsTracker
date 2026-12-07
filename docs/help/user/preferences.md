@@ -47,7 +47,7 @@ On **Set lists…**:
 
 ## Genres & keywords
 
-These drive the purple **Preference match** highlight and the default Latest **Matches only** filter (genre overlap, keyword hits in title/overview/network). Your streaming services do **not** count toward that highlight — they are for Found-on / “on my services” filters only.
+These drive the purple **Preference match** highlight and the default Latest **Matches only** filter (genre overlap, keyword hits in title/overview/network). A favorite actor in the saved cast does the same: the title turns purple on Latest, Recommendations, Search, My movies/shows, In theaters, alerts, and the title page. Your streaming services do **not** count toward that highlight — they are for Found-on / “on my services” filters only.
 
 ## Hide these genres
 
@@ -97,7 +97,7 @@ Toggle which in-app alert **types** you want. Each type has its own checkbox (al
 - New title with a favorite actor (optional **Only matching my genres or keywords**, default on)
 - New user signed up (admins)
 
-Which **lists** can produce release / streaming / episode / season-on-stream alerts is set in the table above under **Alerts** (default Wishlist only). **Added to a list** and **favorite actor** are not list-scoped; uncheck those types to opt out. Favorite-actor alerts default to titles that would be purple on Latest; uncheck **Only matching my genres or keywords** if you want every new catalog title with those actors.
+Which **lists** can produce release / streaming / episode / season-on-stream alerts is set in the table above under **Alerts** (default Wishlist only). **Added to a list** and **favorite actor** are not list-scoped; uncheck those types to opt out. Favorite-actor alerts still require a genre or keyword match when **Only matching my genres or keywords** is checked. Uncheck it to hear about every new catalog title with those actors.
 
 Details: [Alerts](release_alerts).
 

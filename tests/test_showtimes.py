@@ -4,7 +4,10 @@ import json
 from datetime import date, datetime
 
 from models import CachedMedia, ShowtimesCache, User, UserPreference, db
-from services.amc_showtimes import movies_from_showtimes, theatres_from_locations
+from services.amc_showtimes import (
+    _backfill_trakt, _same_film, _title_match, candidate_queries,
+    clean_theater_title, movies_from_showtimes, theatres_from_locations,
+)
 from services.showtimes import (
     _drop_before, _merge_movies, _missing_range, clamp_radius, miles_to_km,
     normalize_payload, preferred_radius,
@@ -15,7 +18,7 @@ from tests.conftest import login_client
 def _payload():
     return {
         'data': [{
-            'startsAt': '2026-12-06T19:30:00',
+            'startsAt': '2099-06-15T19:30:00',
             'bookingLink': 'https://cinema.example/tickets/1',
             'movie': {'id': '9', 'title': 'Matched Film', 'year': 2026, 'tmdbId': 9},
             'cinema': {
@@ -90,6 +93,187 @@ def test_amc_listing_keeps_a_theater_inside_the_saved_radius():
     assert theater['name'] == 'AMC Framingham 16'
     assert theater['miles'] > 5
     assert theater['days'][0]['times'][0]['label'] == '7:00 PM IMAX'
+
+
+def test_redundant_parenthetical_is_removed_before_the_trakt_search():
+    assert clean_theater_title('Spider-Man: (Brand New) Brand New Day') == (
+        'Spider-Man: Brand New Day'
+    )
+    assert clean_theater_title('The Cat in the Hat') == 'The Cat in the Hat'
+
+
+def test_title_match_picks_the_year_and_ignores_a_blank_imdb(app, user):
+    from unittest.mock import patch
+
+    from models import User
+
+    hits = [
+        {'movie': {'title': 'The Cat in the Hat', 'year': 2003, 'ids': {'trakt': 1}}},
+        {'movie': {'title': 'The Cat in the Hat', 'year': 2026, 'ids': {'trakt': 899502}}},
+    ]
+    spider = [{
+        'movie': {
+            'title': 'Spider-Man: Brand New Day',
+            'year': 2026,
+            'ids': {'trakt': 905132},
+        },
+    }]
+    movies = [
+        {'title': 'The Cat in the Hat', 'year': 2026, 'imdb_id': ''},
+        {'title': 'Spider-Man: (Brand New) Brand New Day', 'year': 2026, 'imdb_id': ''},
+    ]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', side_effect=[hits, spider]):
+            _title_match(account, movies)
+    assert movies[0]['trakt_id'] == 899502
+    assert movies[0]['title'] == 'The Cat in the Hat'
+    assert movies[1]['trakt_id'] == 905132
+    assert movies[1]['title'] == 'Spider-Man: Brand New Day'
+
+
+def test_paper_tiger_gets_its_year_from_amc_then_the_saved_trakt_row(app, user):
+    from unittest.mock import patch
+
+    movies = [{
+        'isa_id': 'amc:84308',
+        'title': 'Paper Tiger',
+        'year': None,
+        'imdb_id': '',
+        'trakt_id': None,
+    }]
+    body = {'name': 'Paper Tiger', 'imdbId': None, 'releaseDateUtc': '2026-11-13T06:00:00Z'}
+    with app.app_context():
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=1128752, title='Paper Tiger', year=2026,
+            imdb_id='tt34385689',
+        ))
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=74935, title='Paper Tiger', year=1975,
+        ))
+        db.session.commit()
+        account = db.session.get(User, user)
+        with patch('services.amc_showtimes._get', return_value=body) as amc_get, \
+                patch('services.trakt_client.api_request') as trakt_search:
+            changed = _backfill_trakt(account, movies)
+    assert changed is True
+    amc_get.assert_called_once()
+    trakt_search.assert_not_called()
+    assert movies[0]['year'] == 2026
+    assert movies[0]['trakt_id'] == 1128752
+    assert movies[0]['title'] == 'Paper Tiger'
+
+
+def test_candidate_queries_shorten_event_titles():
+    assert candidate_queries('Wild Horse Nine') == ['Wild Horse Nine']
+    assert 'Mars Attacks!' in candidate_queries('Mars Attacks! - 30th Anniversary')
+    assert 'Hexed' in candidate_queries("Disney's Hexed: Sensory Friendly Screening")
+    assert 'Godzilla Minus Zero' in candidate_queries('Godzilla Minus Zero/Minus Color')
+    assert 'Love Actually' in candidate_queries('Love Actually (HFS26)')
+    assert 'Violent Night 2' in candidate_queries('Violent Night 2: Sensory Friendly Screening')
+
+
+def test_wild_horse_nine_matches_the_2026_film(app, user):
+    from unittest.mock import patch
+
+    hits = [{'movie': {'title': 'Wild Horse Nine', 'year': 2026, 'ids': {'trakt': 715370}}}]
+    movies = [{'title': 'Wild Horse Nine', 'year': 2026, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits):
+            _title_match(account, movies)
+    assert movies[0]['trakt_id'] == 715370
+    assert movies[0]['title'] == 'Wild Horse Nine'
+
+
+def test_anniversary_screening_uses_the_original_film(app, user):
+    from unittest.mock import patch
+
+    hits = [{'movie': {'title': 'Mars Attacks!', 'year': 1996, 'ids': {'trakt': 45}}}]
+    movies = [{
+        'title': 'Mars Attacks! - 30th Anniversary',
+        'year': 2026, 'imdb_id': '', 'trakt_id': None,
+    }]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits) as trakt_search:
+            _title_match(account, movies)
+    trakt_search.assert_called()
+    assert movies[0]['trakt_id'] == 45
+    assert movies[0]['title'] == 'Mars Attacks!'
+
+
+def test_plain_title_does_not_take_an_older_film(app, user):
+    from unittest.mock import patch
+
+    hits = [{'movie': {'title': 'Gremlins', 'year': 1984, 'ids': {'trakt': 769}}}]
+    movies = [{'title': 'Gremlins', 'year': 2026, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits):
+            _title_match(account, movies)
+    assert movies[0].get('trakt_id') is None
+
+
+def test_short_theater_title_matches_one_subtitle():
+    assert _same_film('Ramayana', 'Ramayana: Rise of a Legend')
+    assert _same_film('Spider-Man: Brand New Day', 'Spider-Man: Brand New Day')
+    assert not _same_film('Ramayana', 'Ramayanam')
+    assert not _same_film('Gremlins', 'Gremlins 2')
+    assert not _same_film('Spider-Man', 'Spider')
+
+
+def test_ramayana_uses_the_saved_subtitle(app, user):
+    from unittest.mock import patch
+
+    movies = [{'title': 'Ramayana', 'year': 2026, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=491363, title='Ramayana: Rise of a Legend',
+            year=2026, imdb_id='tt27988879',
+        ))
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=1014649, title='Ramayana', year=1976,
+        ))
+        db.session.commit()
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request') as trakt_search:
+            _title_match(account, movies)
+    trakt_search.assert_not_called()
+    assert movies[0]['trakt_id'] == 491363
+    assert movies[0]['title'] == 'Ramayana: Rise of a Legend'
+
+
+def test_ramayana_search_keeps_the_one_2026_subtitle(app, user):
+    from unittest.mock import patch
+
+    hits = [
+        {'movie': {'title': 'Ramayana', 'year': 1976, 'ids': {'trakt': 1014649}}},
+        {'movie': {'title': 'Ramayana: Rise of a Legend', 'year': 2026, 'ids': {'trakt': 491363}}},
+        {'movie': {'title': 'Ramayanam', 'year': 2026, 'ids': {'trakt': 9}}},
+    ]
+    movies = [{'title': 'Ramayana', 'year': 2026, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits):
+            _title_match(account, movies)
+    assert movies[0]['trakt_id'] == 491363
+    assert movies[0]['title'] == 'Ramayana: Rise of a Legend'
+
+
+def test_two_subtitles_in_the_same_year_stay_unmatched(app, user):
+    from unittest.mock import patch
+
+    hits = [
+        {'movie': {'title': 'Ramayana: Rise of a Legend', 'year': 2026, 'ids': {'trakt': 491363}}},
+        {'movie': {'title': 'Ramayana: The Epic', 'year': 2026, 'ids': {'trakt': 38948}}},
+    ]
+    movies = [{'title': 'Ramayana', 'year': 2026, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits):
+            _title_match(account, movies)
+    assert movies[0].get('trakt_id') is None
 
 
 def test_same_film_from_amc_and_the_cinema_feed_is_one_card():
@@ -224,3 +408,88 @@ def test_theaters_page_uses_saved_snapshot_and_trakt_card(app, client, user):
     assert 'data-action="theater-skip"' in html
     assert 'title="Matches / new"' in html
     assert '>1/1</span>' in html
+
+
+def test_title_without_a_year_matches_the_one_saved_film(app, user):
+    from unittest.mock import patch
+
+    movies = [{
+        'title': 'Married To The Mob',
+        'year': None,
+        'imdb_id': '',
+        'tmdb_id': None,
+        'trakt_id': None,
+    }]
+    with app.app_context():
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=1638, title='Married to the Mob', year=1988,
+        ))
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=40005, title='I Married a Mobster', year=2011,
+        ))
+        db.session.commit()
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request') as trakt_search:
+            _title_match(account, movies)
+    trakt_search.assert_not_called()
+    assert movies[0]['trakt_id'] == 1638
+    assert movies[0]['title'] == 'Married to the Mob'
+    assert movies[0]['year'] == 1988
+
+
+def test_title_without_a_year_stays_open_when_two_films_share_it(app, user):
+    from unittest.mock import patch
+
+    movies = [{'title': 'The Maltese Falcon', 'year': None, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=799, title='The Maltese Falcon', year=1941,
+        ))
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=17571, title='The Maltese Falcon', year=1931,
+        ))
+        db.session.commit()
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request') as trakt_search:
+            _title_match(account, movies)
+    trakt_search.assert_not_called()
+    assert movies[0].get('trakt_id') is None
+
+
+def test_title_without_a_year_uses_the_one_trakt_hit(app, user):
+    from unittest.mock import patch
+
+    hits = [
+        {'movie': {'title': 'Married to the Mob', 'year': 1988, 'ids': {'trakt': 1638}}},
+        {'movie': {'title': 'I Married a Mobster', 'year': 2011, 'ids': {'trakt': 40005}}},
+    ]
+    movies = [{'title': 'Married To The Mob', 'year': None, 'imdb_id': '', 'trakt_id': None}]
+    with app.app_context():
+        account = db.session.get(User, user)
+        with patch('services.trakt_client.api_request', return_value=hits):
+            _title_match(account, movies)
+    assert movies[0]['trakt_id'] == 1638
+    assert movies[0]['year'] == 1988
+
+
+def test_assigned_trakt_id_sticks_on_the_listing(app, user):
+    from services.showtimes import apply_listing_links, assign_listing
+
+    with app.app_context():
+        account = db.session.get(User, user)
+        db.session.add(CachedMedia(
+            media_type='movie', trakt_id=715370, title='Wild Horse Nine', year=2026,
+        ))
+        db.session.commit()
+        message = assign_listing('amc:82937', 715370, account)
+        movies = [{
+            'isa_id': 'amc:82937',
+            'title': 'Wild Horse Nine',
+            'year': None,
+            'trakt_id': None,
+        }]
+        apply_listing_links(movies)
+    assert message is None
+    assert movies[0]['trakt_id'] == 715370
+    assert movies[0]['title'] == 'Wild Horse Nine'
+    assert movies[0]['year'] == 2026

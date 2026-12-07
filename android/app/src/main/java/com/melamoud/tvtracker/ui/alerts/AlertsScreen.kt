@@ -78,6 +78,7 @@ import com.melamoud.tvtracker.ui.components.ServerRefreshBox
 import com.melamoud.tvtracker.ui.components.filterAlertsByTitle
 import com.melamoud.tvtracker.ui.components.ServiceLinksLine
 import com.melamoud.tvtracker.ui.theme.AccentGold
+import com.melamoud.tvtracker.ui.theme.MatchPurple
 import com.melamoud.tvtracker.ui.theme.SurfaceAlt
 import com.melamoud.tvtracker.ui.theme.TextMuted
 
@@ -557,7 +558,7 @@ private fun AlertItemCard(
                 if (favActors.isNotEmpty()) {
                     Text(
                         "Favorite actors: ${favActors.joinToString(", ")}",
-                        color = AccentGold,
+                        color = MatchPurple,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -693,11 +694,11 @@ private fun AlertItemCard(
 private fun AlertMatchChip(label: String) {
     Text(
         label,
-        color = AccentGold,
+        color = MatchPurple,
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier
             .clip(RoundedCornerShape(4.dp))
-            .background(AccentGold.copy(alpha = 0.14f))
+            .background(MatchPurple.copy(alpha = 0.14f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }

@@ -6,12 +6,12 @@ An admin turns this on for your account under **Admin → Users**. Until then th
 
 Movies with a public showtime in the next 7 days, near the zip on **Preferences**. The radius is yours, up to **25 miles**. AMC theaters use that full radius. Other theaters come from the free showtimes plan, which stops at **6 miles**. Each account has its own zip.
 
-The nav badge is **matches / new** (for example `3/12`): purple preference matches over movies you have not watched, listed, or skipped. **Matches only**, the title filter, and page size do not change the badge. The badge stays hidden until showtimes have been loaded once.
+The nav badge is **matches / new** (for example `3/12`): purple preference matches over movies you have not watched, listed, or skipped. A movie already on a list or the wishlist stays out of both numbers even when **Hide list titles** is off, so it can still sit at the top of the page. **Matches only**, the title filter, and page size do not change the badge. The badge stays hidden until showtimes have been loaded once, and it hides again when nothing new is left.
 
 - **Skip** removes that movie from this list only. Trakt is not told.
 - **Log**, **Set lists…**, **Rate…**, **Favorite**, **Mark watched**, and **Found on…** work the same way as on Latest.
 - **Hide recommendation** is Trakt “Not interested”.
-- A listing the cinema published without a Trakt match has no buttons. The card says it is not on Trakt.
+- A listing with no year and no ids is attached when one Trakt movie has that title. A listing that is still unmatched says it is not on Trakt. **Search** opens Search in this app with that title filled in. **Use this title** on a result saves that movie on the listing, and the card then has the usual actions.
 
 **Hiding watched** and **Hiding list titles** are on by default, so a movie leaves the list after you log it onto a list or mark it watched.
 

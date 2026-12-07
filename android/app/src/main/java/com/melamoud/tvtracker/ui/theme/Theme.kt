@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 
 val Primary = Color(0xFF3DD6C6)
 val AccentGold = Color(0xFFF0B429)
+val MatchPurple = Color(0xFFC084FC)
 val Background = Color(0xFF0B0D12)
 val Surface = Color(0xFF141821)
 val SurfaceAlt = Color(0xFF1C2230)

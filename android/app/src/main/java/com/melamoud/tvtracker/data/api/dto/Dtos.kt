@@ -47,6 +47,11 @@ fun UserDto.toAlertCounts() = AlertCounts(
     fromMe = true,
 )
 
+data class AssignListingRequest(
+    @SerializedName("isa_id") val isaId: String,
+    @SerializedName("trakt_id") val traktId: Int,
+)
+
 data class SimpleResponse(
     val success: Boolean,
     val message: String? = null,
@@ -155,6 +160,7 @@ data class MediaItemDto(
     val match: CardMatchDto? = null,
     @SerializedName("favorite_actors") val favoriteActors: List<String> = emptyList(),
     @SerializedName("on_trakt") val onTrakt: Boolean = true,
+    @SerializedName("listing_id") val listingId: String = "",
     val theaters: List<TheaterDto> = emptyList(),
 )
 

@@ -11,7 +11,7 @@ Trakt can add **hundreds of updates per day**, and most are **metadata edits on 
 By default Latest applies two local filters:
 
 1. **Recent years** — keep production year ≥ this year (or ≥ last year in Jan–Jun). Toggle **Include older years** to see classics that just got a DB edit.  
-2. **Matches only** — purple genres/keywords. Toggle **All titles** for the unfiltered (but still year-filtered) feed. **Hide these genres** in Preferences still applies on All titles.  
+2. **Matches only** — purple preference matches (a genre, a keyword, or a favorite actor in the saved cast). Toggle **All titles** for the unfiltered (but still year-filtered) feed. **Hide these genres** in Preferences still applies on All titles.  
 3. **Hide list titles** — hides titles already saved to your personal Trakt lists (e.g., “TV Show Favs”) so Latest only surfaces new discoveries. Toggle **Show list titles** to see them again.  
 4. **Hiding not interested** — hides titles you marked **Hide recommendation** (Trakt “Not interested”), here or on Trakt.tv. The list is read from Trakt at most once per Trakt read-cache window (default 2 hours); a hide from this app or the Android app counts right away. Toggle **Show not interested** to see them again.  
 

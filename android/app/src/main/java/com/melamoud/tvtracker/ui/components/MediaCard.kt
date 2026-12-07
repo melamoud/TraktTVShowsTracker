@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +43,7 @@ import coil.compose.AsyncImage
 import com.melamoud.tvtracker.data.api.absoluteUrl
 import com.melamoud.tvtracker.data.api.dto.MediaItemDto
 import com.melamoud.tvtracker.ui.theme.AccentGold
+import com.melamoud.tvtracker.ui.theme.MatchPurple
 import com.melamoud.tvtracker.ui.theme.Danger
 import com.melamoud.tvtracker.ui.theme.Ok
 import com.melamoud.tvtracker.ui.theme.Primary
@@ -75,6 +78,8 @@ fun MediaCard(
     onTrailer: (() -> Unit)? = null,
     onTrakt: (() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
+    onUseListing: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Card(
@@ -86,7 +91,19 @@ fun MediaCard(
         ),
         shape = RoundedCornerShape(10.dp),
     ) {
-        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            if (item.match?.matched == true) {
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .fillMaxHeight()
+                        .background(MatchPurple),
+                )
+            }
+            Row(
+                Modifier.padding(10.dp).weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             AsyncImage(
                 model = absoluteUrl(baseUrl, item.posterUrl),
                 contentDescription = item.title,
@@ -157,7 +174,7 @@ fun MediaCard(
                     val bits = listOf("Preference match") + match.genres + match.keywords
                     Text(
                         bits.joinToString(" · "),
-                        color = AccentGold,
+                        color = MatchPurple,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -167,7 +184,7 @@ fun MediaCard(
                 if (favActors.isNotEmpty()) {
                     Text(
                         "Favorite actors: ${favActors.joinToString(", ")}",
-                        color = AccentGold,
+                        color = MatchPurple,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -213,6 +230,22 @@ fun MediaCard(
                         links = item.otherProviderLinks.take(3),
                         fallbackLabels = item.otherProviders.take(3),
                         color = TextMuted,
+                    )
+                }
+                if (onUseListing != null) {
+                    Text(
+                        "Use for listing",
+                        color = AccentGold,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.clickable { onUseListing() },
+                    )
+                }
+                if (item.traktId <= 0 && onSearch != null) {
+                    Text(
+                        "Search",
+                        color = AccentGold,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.clickable { onSearch() },
                     )
                 }
                 TheaterListings(item)
@@ -348,6 +381,7 @@ fun MediaCard(
                 }
             }
                 }
+            }
         }
     }
     }

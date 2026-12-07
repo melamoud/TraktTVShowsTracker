@@ -216,7 +216,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
   {% for row in rows %}
     {% set m = row.media %}
     {% set st = row.state %}
-    <article class="media-row{% if st.pinned %} is-pinned{% endif %}"
+    <article class="media-row{% if row.match.matched %} match{% endif %}{% if st.pinned %} is-pinned{% endif %}"
              data-media-type="{{ media_type }}"
              data-trakt-id="{{ st.trakt_id }}"
              data-title="{{ (m.title if m else st.trakt_id)|e }}"
@@ -276,6 +276,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           </div>
         {% endif %}
         <div class="tags">
+          {% if row.match.matched %}<span class="tag match">Preference match</span>{% endif %}
           {% if st.pinned %}<span class="tag pinned">Pinned</span>{% endif %}
           {% if st.on_watchlist %}<span class="tag watchlist">Wishlist</span>{% endif %}
           {% for name in row.list_names %}<span class="tag list">{{ name }}</span>{% endfor %}

@@ -57,6 +57,7 @@ import com.melamoud.tvtracker.ui.components.MoreFiltersButton
 import com.melamoud.tvtracker.ui.components.PageJumpDialog
 import com.melamoud.tvtracker.ui.components.RateDialog
 import com.melamoud.tvtracker.ui.components.ReloadOnResume
+import com.melamoud.tvtracker.di.TitleSearchRequest
 import com.melamoud.tvtracker.ui.components.ServerRefreshBox
 import com.melamoud.tvtracker.ui.theme.Danger
 import com.melamoud.tvtracker.ui.theme.TextMuted
@@ -67,6 +68,9 @@ fun SearchScreen(
     baseUrl: String,
     pendingActor: ActorSearchRequest?,
     onConsumeActor: () -> Unit,
+    pendingTitle: TitleSearchRequest? = null,
+    onConsumeTitle: () -> Unit = {},
+    onAssigned: () -> Unit = {},
     onProgress: (Int) -> Unit,
     onOpenDetail: (String, Int) -> Unit,
 ) {
@@ -78,6 +82,20 @@ fun SearchScreen(
             if (id != null && id > 0) viewModel.searchActor(id, pendingActor.name)
             else viewModel.beginActorNameSearch(pendingActor.name)
             onConsumeActor()
+        }
+    }
+    LaunchedEffect(pendingTitle) {
+        val request = pendingTitle
+        val title = request?.title?.trim().orEmpty()
+        if (title.length >= 2) {
+            viewModel.beginTitleSearch(title, request?.listingId.orEmpty())
+            onConsumeTitle()
+        }
+    }
+    LaunchedEffect(state.assigned) {
+        if (state.assigned) {
+            viewModel.consumeAssigned()
+            onAssigned()
         }
     }
     val typeLabel = when (state.type) {
@@ -257,6 +275,13 @@ fun SearchScreen(
                             onTrakt = { try { uriHandler.openUri("https://trakt.tv/${mt}s/${item.slug ?: item.traktId}") } catch (_: Exception) {} },
                             onOpen = {
                                 item.mediaType?.let { onOpenDetail(it, item.traktId) }
+                            },
+                            onUseListing = if (
+                                state.assignListingId.isNotBlank() && item.mediaType != "show" && item.traktId > 0
+                            ) {
+                                { viewModel.assignListing(item) }
+                            } else {
+                                null
                             },
                         )
                         }

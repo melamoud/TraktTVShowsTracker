@@ -8,6 +8,7 @@ import com.melamoud.tvtracker.data.api.dto.AdminStreamingServiceActionRequest
 import com.melamoud.tvtracker.data.api.dto.AlertCounts
 import com.melamoud.tvtracker.data.api.dto.toAlertCounts
 import com.melamoud.tvtracker.data.api.dto.AlertsResponse
+import com.melamoud.tvtracker.data.api.dto.AssignListingRequest
 import com.melamoud.tvtracker.data.api.dto.CommentResponse
 import com.melamoud.tvtracker.data.api.dto.FavoriteActorResponse
 import com.melamoud.tvtracker.data.api.dto.FeedbackResponse
@@ -385,6 +386,11 @@ class CatalogRepository(private val api: TvTrackerApi) {
 
     suspend fun skipTheater(mediaType: String, traktId: Int) = runCatching {
         api.skipTheater(mediaType, traktId)
+    }
+
+    suspend fun assignTheaterListing(listingId: String, traktId: Int) = runCatching {
+        val response = api.assignTheaterListing(AssignListingRequest(listingId, traktId))
+        if (!response.success) throw IllegalStateException(response.message ?: "Could not save that movie on the listing")
     }
 
     suspend fun skipRecommendation(mediaType: String, traktId: Int) = runCatching {

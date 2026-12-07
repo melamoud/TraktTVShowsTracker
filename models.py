@@ -706,6 +706,18 @@ class GoogleOAuthState(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
+class TheaterListingLink(db.Model):
+    """A theater listing the user pointed at a Trakt movie."""
+
+    __tablename__ = 'theater_listing_links'
+
+    id = db.Column(db.Integer, primary_key=True)
+    isa_id = db.Column(db.String(80), unique=True, nullable=False, index=True)
+    trakt_id = db.Column(db.Integer, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 class ShowtimesCache(db.Model):
     """Normalized nearby-theater snapshot for one zip and radius."""
 

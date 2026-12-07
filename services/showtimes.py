@@ -19,7 +19,7 @@ from urllib.parse import quote
 import requests
 from flask import current_app
 
-from models import CachedMedia, ShowtimesCache, db
+from models import CachedMedia, ShowtimesCache, TheaterListingLink, db
 
 logger = logging.getLogger('app')
 
@@ -274,6 +274,25 @@ def _read_cache(key: str):
     if isinstance(data, list):
         return row, data, None, None
     return row, [], None, None
+
+
+def _replace_cached_movies(key: str, movies: list[dict]) -> None:
+    """Write matched movies back without starting the 4-day clock over."""
+    row = ShowtimesCache.query.filter_by(cache_key=key).first()
+    if row is None:
+        return
+    try:
+        data = json.loads(row.payload_json or '{}')
+    except json.JSONDecodeError:
+        data = {}
+    if isinstance(data, dict):
+        data['movies'] = movies
+        row.payload_json = json.dumps(data)
+    elif isinstance(data, list):
+        row.payload_json = json.dumps(movies)
+    else:
+        return
+    db.session.commit()
 
 
 def _save_cache(key: str, movies: list[dict], coverage_from, coverage_through) -> None:
@@ -578,6 +597,9 @@ def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
         return result
     fresh = row is not None and _cache_is_fresh(row.fetched_at)
     if not force and fresh:
+        from services.amc_showtimes import _backfill_trakt
+        if _backfill_trakt(user, movies):
+            _replace_cached_movies(key, movies)
         result['movies'] = _drop_before(movies, today)
         return result
     fetch = _missing_range(today, cov_through)
@@ -616,20 +638,100 @@ def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
     return result
 
 
+def apply_listing_links(movies: list[dict]) -> None:
+    """Copy a saved Trakt id onto the listing the user assigned it to."""
+    isa_ids = [str(movie.get('isa_id') or '') for movie in movies if movie.get('isa_id')]
+    if not isa_ids:
+        return
+    links = {
+        row.isa_id: int(row.trakt_id)
+        for row in TheaterListingLink.query.filter(TheaterListingLink.isa_id.in_(isa_ids)).all()
+    }
+    if not links:
+        return
+    media = {
+        int(row.trakt_id): row
+        for row in CachedMedia.query.filter(
+            CachedMedia.media_type == 'movie',
+            CachedMedia.trakt_id.in_(set(links.values())),
+        ).all()
+    }
+    for movie in movies:
+        trakt_id = links.get(str(movie.get('isa_id') or ''))
+        if not trakt_id:
+            continue
+        movie['trakt_id'] = trakt_id
+        row = media.get(trakt_id)
+        if row is not None:
+            movie['title'] = row.title or movie.get('title')
+            movie['year'] = row.year or movie.get('year')
+
+
+def assign_listing(isa_id: str, trakt_id: int, user) -> str | None:
+    """Remember that this theater listing is that Trakt movie."""
+    isa_id = (isa_id or '').strip()
+    if not isa_id or len(isa_id) > 80 or any(ch.isspace() for ch in isa_id):
+        return 'That listing cannot be linked.'
+    try:
+        trakt_id = int(trakt_id)
+    except (TypeError, ValueError):
+        return 'Pick a movie from the search results.'
+    media = CachedMedia.query.filter_by(media_type='movie', trakt_id=trakt_id).first()
+    if media is None:
+        return 'Open that movie from Search once, then use it for the listing.'
+    row = TheaterListingLink.query.filter_by(isa_id=isa_id).first()
+    if row is None:
+        db.session.add(TheaterListingLink(
+            isa_id=isa_id, trakt_id=trakt_id, user_id=int(user.id),
+        ))
+    else:
+        row.trakt_id = trakt_id
+        row.user_id = int(user.id)
+    for cached in ShowtimesCache.query.all():
+        try:
+            data = json.loads(cached.payload_json or '{}')
+        except json.JSONDecodeError:
+            continue
+        movies = data.get('movies') if isinstance(data, dict) else data
+        if not isinstance(movies, list):
+            continue
+        changed = False
+        for movie in movies:
+            if str(movie.get('isa_id') or '') != isa_id:
+                continue
+            movie['trakt_id'] = trakt_id
+            movie['title'] = media.title or movie.get('title')
+            movie['year'] = media.year or movie.get('year')
+            changed = True
+        if changed:
+            _replace_cached_movies(cached.cache_key, movies)
+    db.session.commit()
+    try:
+        from services.catalog_badges import invalidate_catalog_badges
+        invalidate_catalog_badges(int(user.id))
+    except Exception:
+        logger.warning('Could not refresh the In theaters badge', exc_info=True)
+    return None
+
+
 def cached_theater_movies(zip_code: str, radius_value) -> list[dict]:
     """Cinema snapshot plus the AMC snapshot for this zip."""
     _, cinema, _, _ = _read_cache(_cache_key(zip_code, clamp_radius(radius_value)))
     _, amc, _, _ = _read_cache(f'amc:{zip_code}:{preferred_radius(radius_value)}')
     if amc and cinema:
-        return _merge_movies(cinema, amc)
-    return amc or cinema
+        movies = _merge_movies(cinema, amc)
+    else:
+        movies = amc or cinema
+    apply_listing_links(movies)
+    return movies
 
 
 def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
     """Cinema showtimes, with AMC theaters added out to the saved radius."""
     result = _load_cinema_theaters(user, prefs, force=force)
     result['radius'] = preferred_radius(getattr(prefs, 'showtimes_radius_miles', None))
-    if current_app.config.get('TESTING'):
-        return result
-    from services.amc_showtimes import merge_amc
-    return merge_amc(result, user, prefs, force=force)
+    if not current_app.config.get('TESTING'):
+        from services.amc_showtimes import merge_amc
+        result = merge_amc(result, user, prefs, force=force)
+    apply_listing_links(result.get('movies') or [])
+    return result

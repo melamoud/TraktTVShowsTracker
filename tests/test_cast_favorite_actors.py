@@ -240,6 +240,31 @@ def test_api_favorite_actor_toggles_and_prefs_remove(app, client, user):
         assert UserFavoriteActor.query.filter_by(user_id=user).count() == 0
 
 
+def test_favorite_actor_makes_the_title_a_purple_match(app, user):
+    from models import User
+    from services.streaming_matcher import match_preferences
+
+    with app.app_context():
+        media = CachedMedia(
+            media_type='movie', trakt_id=100, title='Test Movie', year=2026,
+            genres_json='["comedy"]', cast_fetched_at=datetime(2026, 12, 1),
+        )
+        ada = CachedPerson(trakt_id=501, name='Ada Actor')
+        db.session.add_all([media, ada])
+        db.session.flush()
+        db.session.add_all([
+            MediaCastMember(cached_media_id=media.id, person_id=ada.id, sort_order=0),
+            UserFavoriteActor(user_id=user, person_id=ada.id),
+        ])
+        db.session.commit()
+        account = db.session.get(User, user)
+        result = match_preferences(media, account)
+        assert result['matched'] is True
+        assert result['actors'] == ['Ada Actor']
+        hidden = match_preferences(media, account, include_actors=False)
+        assert hidden['matched'] is False
+
+
 def test_favorite_actor_names_follow_cast_order_and_skip_others(app, user):
     """Card names are favorites only, in cast order, with duplicates collapsed."""
     from services.cast_service import favorite_actor_names_by_media

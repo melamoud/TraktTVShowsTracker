@@ -59,6 +59,7 @@ import com.melamoud.tvtracker.ui.components.ServerRefreshBox
 import com.melamoud.tvtracker.ui.components.ServiceLinksLine
 import com.melamoud.tvtracker.ui.components.ratingLine
 import com.melamoud.tvtracker.ui.theme.AccentGold
+import com.melamoud.tvtracker.ui.theme.MatchPurple
 import com.melamoud.tvtracker.ui.theme.Ok
 import com.melamoud.tvtracker.ui.theme.Primary
 import com.melamoud.tvtracker.ui.theme.SurfaceAlt
@@ -272,9 +273,9 @@ private fun DetailHero(item: MediaItemDto, detail: MediaDetailResponse, baseUrl:
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val match = detail.match
-        if (match?.matched == true) TagChip("Preference match", gold = true)
-        match?.genres.orEmpty().forEach { TagChip(it, gold = true) }
-        match?.keywords.orEmpty().forEach { TagChip(it, gold = true) }
+        if (match?.matched == true) TagChip("Preference match", purple = true)
+        match?.genres.orEmpty().forEach { TagChip(it, purple = true) }
+        match?.keywords.orEmpty().forEach { TagChip(it, purple = true) }
         if (item.onWatchlist) TagChip("Watchlist")
         item.listNames.forEach { TagChip(it) }
         val showStillOpen = item.mediaType == "show"
@@ -291,7 +292,7 @@ private fun DetailHero(item: MediaItemDto, detail: MediaDetailResponse, baseUrl:
     if (favActors.isNotEmpty()) {
         Text(
             "Favorite actors: ${favActors.joinToString(", ")}",
-            color = AccentGold,
+            color = MatchPurple,
             style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -374,8 +375,9 @@ private fun ActionBtn(label: String, primary: Boolean = false, onClick: () -> Un
 }
 
 @Composable
-private fun TagChip(label: String, gold: Boolean = false, ok: Boolean = false) {
+private fun TagChip(label: String, gold: Boolean = false, purple: Boolean = false, ok: Boolean = false) {
     val color = when {
+        purple -> MatchPurple
         gold -> AccentGold
         ok -> Ok
         else -> Primary

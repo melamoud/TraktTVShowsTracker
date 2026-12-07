@@ -1085,8 +1085,17 @@ def _my_media(media_type: str):
         rows.append(row)
 
     from services.cast_service import attach_favorite_actors, ensure_cast_for_page
+    from services.streaming_matcher import match_preferences
     ensure_cast_for_page([row.get('media') for row in rows])
     attach_favorite_actors(current_user, rows)
+    for row in rows:
+        media = row.get('media')
+        row['match'] = (
+            match_preferences(media, current_user) if media is not None else {
+                'matched': False, 'genres': [], 'keywords': [],
+                'actors': [], 'streaming': [], 'reasons': [],
+            }
+        )
 
     selected_set = set(selected_lists)
     filter_lists_payload = [
@@ -2320,6 +2329,10 @@ def _collect_alert_cards(*, force_inbox=None) -> dict:
     from services.cast_service import attach_favorite_actors, ensure_cast_for_page
     ensure_cast_for_page([card.get('media') for card in cards])
     attach_favorite_actors(current_user, cards)
+    for card in cards:
+        media = card.get('media')
+        if media is not None:
+            card['match'] = match_preferences(media, current_user)
     display_group = False if inbox else group_shows
     entries = _group_alert_cards(cards, group_shows=display_group, sort=sort)
     return {

@@ -698,6 +698,25 @@ def api_theaters():
     })
 
 
+@mobile_api_bp.route('/theaters/assign', methods=['POST'])
+@login_required
+def api_theaters_assign():
+    """Point one In theaters listing at a Trakt movie chosen in the app."""
+    if not current_user.theaters_enabled:
+        return jsonify({'success': False, 'message': 'In theaters is off for this account'}), 404
+    from services.showtimes import assign_listing
+
+    body = request.get_json(silent=True) or {}
+    try:
+        trakt_id = int(body.get('trakt_id') or 0)
+    except (TypeError, ValueError):
+        trakt_id = 0
+    message = assign_listing(body.get('isa_id') or '', trakt_id, current_user)
+    if message:
+        return jsonify({'success': False, 'message': message}), 400
+    return jsonify({'success': True})
+
+
 @mobile_api_bp.route('/theaters/<media_type>/<int:trakt_id>/skip', methods=['POST'])
 @login_required
 def api_theaters_skip(media_type, trakt_id):

@@ -1697,7 +1697,7 @@ def _check_favorite_actor_titles(user: User) -> int:
         match_only = bool(getattr(prefs, 'alert_favorite_actor_match_only', True))
         if match_only:
             from services.streaming_matcher import match_preferences
-            if not match_preferences(media, user).get('matched'):
+            if not match_preferences(media, user, include_actors=False).get('matched'):
                 _record_event(
                     user.id, ALERT_FAVORITE_ACTOR, media.media_type, trakt_id,
                     'baseline:favactor',

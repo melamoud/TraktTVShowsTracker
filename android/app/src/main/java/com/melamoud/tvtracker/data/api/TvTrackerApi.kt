@@ -8,6 +8,7 @@ import com.melamoud.tvtracker.data.api.dto.AdminStreamingServicesResponse
 import com.melamoud.tvtracker.data.api.dto.AdminDashboardResponse
 import com.melamoud.tvtracker.data.api.dto.AdminUsersResponse
 import com.melamoud.tvtracker.data.api.dto.AlertsResponse
+import com.melamoud.tvtracker.data.api.dto.AssignListingRequest
 import com.melamoud.tvtracker.data.api.dto.AuthCompleteRequest
 import com.melamoud.tvtracker.data.api.dto.AuthStartResponse
 import com.melamoud.tvtracker.data.api.dto.CommentResponse
@@ -277,6 +278,9 @@ interface TvTrackerApi {
         @Query("match_only") matchOnly: Int? = null,
         @Query("refresh") refresh: Int? = null,
     ): TheatersResponse
+
+    @POST("/api/v1/theaters/assign")
+    suspend fun assignTheaterListing(@Body body: AssignListingRequest): SimpleResponse
 
     @POST("/api/v1/theaters/{mediaType}/{traktId}/skip")
     suspend fun skipTheater(

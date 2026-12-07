@@ -25,6 +25,8 @@ import java.util.concurrent.TimeUnit
 
 data class ActorSearchRequest(val traktId: Int?, val name: String)
 
+data class TitleSearchRequest(val title: String, val listingId: String = "")
+
 data class PendingOpen(
     val dest: String,
     val mediaType: String? = null,
@@ -106,6 +108,19 @@ class AppContainer(context: Context) {
 
     fun consumePendingActorSearch() {
         _pendingActorSearch.value = null
+    }
+
+    private val _pendingTitleSearch = MutableStateFlow<TitleSearchRequest?>(null)
+    val pendingTitleSearch: StateFlow<TitleSearchRequest?> = _pendingTitleSearch.asStateFlow()
+
+    fun requestTitleSearch(title: String, listingId: String = "") {
+        val trimmed = title.trim()
+        if (trimmed.length < 2) return
+        _pendingTitleSearch.value = TitleSearchRequest(trimmed, listingId.trim())
+    }
+
+    fun consumePendingTitleSearch() {
+        _pendingTitleSearch.value = null
     }
 
     private val _pendingOpen = MutableStateFlow<PendingOpen?>(null)

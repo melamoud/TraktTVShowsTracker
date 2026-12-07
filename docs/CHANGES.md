@@ -1,5 +1,15 @@
 # Changes log
 
+## 2026-12-07 — Favorite actors turn a title purple
+
+- A favorite actor in the saved cast is a **Preference match**, same as a genre or keyword. The card, **Matches only**, and the nav badge count it. A hidden genre still wins
+- Favorite-actor alerts still use **Only matching my genres or keywords** for the alert itself
+- Android **1.0.46** draws that match in purple, with a bar on the card. A theater card with no Trakt id has Search. **Use this title** / **Use for listing** saves the picked movie on that listing
+- An AMC film saved with no year (Paper Tiger) is looked up on AMC, then matched to the Trakt title for that year
+- A short AMC title matches one longer Trakt title for that year, so Ramayana becomes Ramayana: Rise of a Legend
+- Theater titles that dropped a year, a subtitle, an anniversary, or a sensory screening are matched again. Wild Horse Nine is the 2026 film. A card that still has no Trakt id has a Search button that opens Search in this app
+- A listing with no year and no ids matches when one Trakt movie has that title, so Married To The Mob becomes Married to the Mob (1988). Two films with the same name stay on Search
+
 ## 2026-12-06 — Movies playing in nearby theaters
 
 - **In theaters** is a Latest-style movie list for showtimes in the next 7 days around the zip on **Preferences**. Default radius is 6 miles. Each account has its own zip. The nav badge is **matches / new**

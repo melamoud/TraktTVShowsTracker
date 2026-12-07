@@ -20,6 +20,7 @@ from services.streaming_matcher import (
     get_default_selected_list_ids,
     get_hidden_list_ids,
     match_preferences,
+    user_has_match_prefs,
 )
 from services.sync_jobs import (
     catalog_has_more_older,
@@ -418,7 +419,6 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
     decorated = []
     for m in items:
         st = states.get(m.trakt_id)
-        match = match_preferences(m, current_user)
         try:
             genres = json.loads(m.genres_json or '[]')
         except json.JSONDecodeError:
@@ -427,7 +427,10 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
             genres = []
         row = {
             'media': m,
-            'match': match,
+            'match': {
+                'matched': False, 'genres': [], 'keywords': [],
+                'actors': [], 'streaming': [], 'reasons': [],
+            },
             'on_watchlist': bool(st and st.on_watchlist),
             'watched': bool(st and st.watched),
             'partial': bool(st and st.progress_percent and 0 < st.progress_percent < 100),
@@ -451,6 +454,10 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
     else:
         for row in decorated:
             row['favorite_actors'] = []
+    for row in decorated:
+        media = row.get('media')
+        if media is not None:
+            row['match'] = match_preferences(media, current_user)
     return decorated
 
 
@@ -753,6 +760,8 @@ def _search_catalog() -> dict:
         'tmdb_configured': tmdb_is_configured(),
         'streaming_region': current_app.config.get('STREAMING_REGION', 'US'),
         'title': 'Search',
+        'assign_isa': (request.args.get('assign_isa') or '').strip(),
+        'assign_title': (request.args.get('assign_title') or '').strip(),
     }
 
 
@@ -782,6 +791,26 @@ def recommended_movies():
 def recommended_shows():
     """Personalized Trakt show recommendations."""
     return _recommendations_page('show')
+
+
+@catalog_bp.route('/theaters/assign', methods=['POST'])
+@login_required
+def assign_theater_listing():
+    """Point one In theaters listing at the Trakt movie picked in Search."""
+    if not current_user.theaters_enabled:
+        abort(404)
+    from services.showtimes import assign_listing
+
+    try:
+        trakt_id = int(request.form.get('trakt_id') or 0)
+    except (TypeError, ValueError):
+        trakt_id = 0
+    message = assign_listing(request.form.get('isa_id') or '', trakt_id, current_user)
+    if message:
+        flash(message, 'error')
+    else:
+        flash('That listing now uses the Trakt movie you picked.', 'success')
+    return redirect(url_for('catalog.in_theaters'))
 
 
 @catalog_bp.route('/theaters')
@@ -854,6 +883,7 @@ def _in_theaters_page_data() -> dict:
             nearest = miles if nearest is None else min(nearest, miles)
         shells.append({
             'media': media,
+            'isa_id': movie.get('isa_id') or '',
             'title': (media.title if media else None) or movie.get('title') or 'Untitled',
             'year': (media.year if media else None) or movie.get('year'),
             'theaters': movie.get('theaters') or [],
@@ -902,6 +932,7 @@ def _in_theaters_page_data() -> dict:
         else:
             rows.append({
                 'media': None,
+                'isa_id': shell.get('isa_id') or '',
                 'title': shell['title'],
                 'year': shell['year'],
                 'theaters': shell['theaters'],
@@ -1173,7 +1204,7 @@ def _recommendations_page_data(media_type: str) -> dict:
         'match_only': match_only,
         'category': category,
         'categories': categories,
-        'has_match_prefs': bool(user_genres or _keywords),
+        'has_match_prefs': user_has_match_prefs(current_user),
         'user_service_names': list(
             dict.fromkeys(
                 (r.display_name for r in current_user.streaming_services if r.display_name)
@@ -1594,6 +1625,8 @@ def load_media_detail(media_type: str, trakt_id: int) -> dict:
             pass
         cast = []
     attach_favorite_actors(current_user, rows)
+    if rows:
+        rows[0]['match'] = match_preferences(media, current_user)
     return {
         'ok': True,
         'row': rows[0],

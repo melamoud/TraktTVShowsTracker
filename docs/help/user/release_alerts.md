@@ -27,7 +27,7 @@ A batch of episodes airing the same day only counts as a **season** alert when t
 
 ## Reading an alert card
 
-Each alert is a compact card: poster with a badge for **what happened**, then the title. Posters are cached when the alert is written (and again when you open Alerts) so the home-screen widget is not a blank tile. When the title matches your genre/keyword filters, the same purple **Preference match** tags as Latest appear (matched genres and keywords).
+Each alert is a compact card: poster with a badge for **what happened**, then the title. Posters are cached when the alert is written (and again when you open Alerts) so the home-screen widget is not a blank tile. When the title matches your genres, keywords, or a favorite actor in the saved cast, the same purple **Preference match** tags as Latest appear (matched genres and keywords).
 
 | Badge | Meaning |
 |-------|---------|
