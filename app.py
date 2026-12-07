@@ -138,7 +138,8 @@ def create_app(config_object=Config):
                 latest_shows_badge = labels.get('latest_shows_badge')
                 recommended_movies_badge = labels.get('recommended_movies_badge')
                 recommended_shows_badge = labels.get('recommended_shows_badge')
-                theaters_badge = labels.get('theaters_badge')
+                if getattr(current_user, 'theaters_enabled', False):
+                    theaters_badge = labels.get('theaters_badge')
             except Exception:
                 app.logger.exception('Catalog nav badges failed')
             owned = (
@@ -397,6 +398,10 @@ def _ensure_schema(app):
             if 'hidden_recs_synced_at' not in user_cols:
                 u_user_alters.append(
                     'ALTER TABLE users ADD COLUMN hidden_recs_synced_at DATETIME'
+                )
+            if 'theaters_enabled' not in user_cols:
+                u_user_alters.append(
+                    'ALTER TABLE users ADD COLUMN theaters_enabled BOOLEAN DEFAULT 0 NOT NULL'
                 )
             if u_user_alters:
                 with db.engine.begin() as conn:

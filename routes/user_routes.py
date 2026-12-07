@@ -372,7 +372,7 @@ def preferences():
                     UserFavoriteActor.person_id.in_(person_ids),
                 ).delete(synchronize_session=False)
 
-        if 'showtimes_zip' in request.form:
+        if 'showtimes_zip' in request.form and current_user.theaters_enabled:
             from services.catalog_badges import invalidate_catalog_badges
             from services.showtimes import apply_showtimes_prefs
             before_location = (
@@ -2417,8 +2417,14 @@ def notification_unread(notif_id):
 @login_required
 def help_page(topic='overview'):
     """Render user help topic."""
+    if topic == 'in_theaters' and not current_user.theaters_enabled:
+        flash('Help topic not found.', 'warning')
+        return redirect(url_for('user.help_page', topic='overview'))
     html = render_help_markdown('user', topic)
     if html is None:
         flash('Help topic not found.', 'warning')
         return redirect(url_for('user.help_page', topic='overview'))
-    return render_template('help.html', role='user', topic=topic, content_html=html, toc=get_help_toc('user'))
+    toc = get_help_toc('user')
+    if not current_user.theaters_enabled:
+        toc = [item for item in toc if item.get('slug') != 'in_theaters']
+    return render_template('help.html', role='user', topic=topic, content_html=html, toc=toc)

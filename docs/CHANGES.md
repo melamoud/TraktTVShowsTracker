@@ -2,12 +2,15 @@
 
 ## 2026-12-06 — Movies playing in nearby theaters
 
-- **In theaters** is a Latest-style movie list for showtimes in the next 7 days around the zip on **Preferences**. Default radius is 6 miles, the free-plan maximum. Each account has its own zip. The nav badge is **matches / new**
+- **In theaters** is a Latest-style movie list for showtimes in the next 7 days around the zip on **Preferences**. Default radius is 6 miles. Each account has its own zip. The nav badge is **matches / new**
 - **Skip** drops a movie from that list only. **Log**, **Set lists…**, watched, and **Found on…** work the same way as on Latest. Watched and listed titles are hidden by default
 - Trakt still supplies the purple preference match, favorite actors, watched and list tags, and **Log** / **Set lists…** / **Found on…**
 - Theater name, distance, days, start times, a cinema link, and a Maps link come from the free API Cinéma plan (`CINEMA_API_KEY`)
 - A saved list lasts 4 days. The next download asks only for days not already saved, and the list still covers 7 days
-- Updated [In theaters](help/user/in_theaters.md) and [Theater showtimes](help/admin/showtimes.md)
+- **Admin → Users** turns In theaters on per account. Until then that person does not see the nav item, the page, or the zip
+- Android **1.0.42** has the same In theaters list, zip and radius on Preferences, and an admin **In theaters** checkbox. The menu item stays hidden until an admin allows that account
+- AMC theaters are added from the AMC developer API (`AMC_API_KEY`) out to the saved radius, up to 25 miles. The free feed still stops at 6 miles. Android **1.0.43** lets Preferences store that wider radius
+- Updated [In theaters](help/user/in_theaters.md), [Android app](help/user/android.md), and [Theater showtimes](help/admin/showtimes.md)
 
 ## 2026-12-06 — Rec nav badge updates when a title is listed
 

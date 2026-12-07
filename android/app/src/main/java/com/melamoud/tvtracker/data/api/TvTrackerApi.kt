@@ -37,6 +37,7 @@ import com.melamoud.tvtracker.data.api.dto.PeopleSearchResponse
 import com.melamoud.tvtracker.data.api.dto.SearchResponse
 import com.melamoud.tvtracker.data.api.dto.SimpleResponse
 import com.melamoud.tvtracker.data.api.dto.SyncCatalogResponse
+import com.melamoud.tvtracker.data.api.dto.TheatersResponse
 import com.melamoud.tvtracker.data.api.dto.WatchedResponse
 import com.melamoud.tvtracker.data.api.dto.WidgetResponse
 import retrofit2.http.Body
@@ -267,6 +268,22 @@ interface TvTrackerApi {
     @POST("/api/v1/prefs-reminder")
     suspend fun prefsReminder(@Body body: PrefsReminderRequest): SimpleResponse
 
+    @GET("/api/v1/theaters")
+    suspend fun theaters(
+        @Query("q") query: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("hide_watched") hideWatched: Int? = null,
+        @Query("hide_lists") hideLists: Int? = null,
+        @Query("match_only") matchOnly: Int? = null,
+        @Query("refresh") refresh: Int? = null,
+    ): TheatersResponse
+
+    @POST("/api/v1/theaters/{mediaType}/{traktId}/skip")
+    suspend fun skipTheater(
+        @Path("mediaType") mediaType: String,
+        @Path("traktId") traktId: Int,
+    ): SimpleResponse
+
     @GET("/api/v1/latest/{kind}")
     suspend fun latestMedia(
         @Path("kind") kind: String,
@@ -353,6 +370,9 @@ interface TvTrackerApi {
 
     @POST("/api/v1/admin/users/{userId}/toggle-admin")
     suspend fun adminToggleAdmin(@Path("userId") userId: Int): AdminActionResponse
+
+    @POST("/api/v1/admin/users/{userId}/toggle-theaters")
+    suspend fun adminToggleTheaters(@Path("userId") userId: Int): AdminActionResponse
 
     @POST("/api/v1/admin/users/{userId}/revoke-sessions")
     suspend fun adminRevokeSessions(@Path("userId") userId: Int): AdminActionResponse

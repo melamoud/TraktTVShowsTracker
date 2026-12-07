@@ -25,6 +25,8 @@ class User(UserMixin, db.Model):
     slug = db.Column(db.String(120))
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
     is_active_account = db.Column(db.Boolean, default=True, nullable=False)
+    # Admin grant for the In theaters page and the zip on Preferences. Off until set.
+    theaters_enabled = db.Column(db.Boolean, default=False, nullable=False)
     access_token_enc = db.Column(db.Text)
     refresh_token_enc = db.Column(db.Text)
     token_expires_at = db.Column(db.DateTime)

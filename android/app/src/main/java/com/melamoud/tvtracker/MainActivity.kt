@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
                 var loggedIn by remember { mutableStateOf(false) }
                 var username by remember { mutableStateOf<String?>(null) }
                 var isAdmin by remember { mutableStateOf(false) }
+                var theatersEnabled by remember { mutableStateOf(false) }
                 val oauthToken by oauthTokenState
 
                 LaunchedEffect(Unit) {
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
                     loggedIn = user != null
                     username = user?.username
                     isAdmin = user?.isAdmin ?: false
+                    theatersEnabled = user?.theatersEnabled ?: false
                     container.setAlertCounts(user?.toAlertCounts() ?: AlertCounts())
                     if (user != null) TrackerWidgetProvider.requestRefresh(this@MainActivity)
                     checking = false
@@ -54,13 +56,15 @@ class MainActivity : ComponentActivity() {
                         loggedIn = loggedIn,
                         username = username,
                         isAdmin = isAdmin,
+                        theatersEnabled = theatersEnabled,
                         onOpenLoginUrl = ::openCustomTab,
                         onOauthToken = oauthToken,
                         onOauthConsumed = { oauthTokenState.value = null },
-                        onLoggedIn = { name, admin, counts ->
+                        onLoggedIn = { name, admin, theaters, counts ->
                             loggedIn = true
                             username = name
                             isAdmin = admin
+                            theatersEnabled = theaters
                             container.setAlertCounts(counts)
                             TrackerWidgetProvider.requestRefresh(this@MainActivity)
                         },
@@ -70,6 +74,7 @@ class MainActivity : ComponentActivity() {
                                 loggedIn = false
                                 username = null
                                 isAdmin = false
+                                theatersEnabled = false
                                 container.setAlertCounts(AlertCounts(fromMe = true))
                             }
                         },

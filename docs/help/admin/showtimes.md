@@ -7,7 +7,7 @@
 Each user sets this on **Preferences**:
 
 - **Zip** — their US zip code. It is turned into a map point when they save.
-- **Radius** — miles around that zip. Default **6**. Maximum 6. The free plan stops at 10 km.
+- **Radius** — miles around that zip. Default **6**. Maximum 25. AMC uses the full radius. The free plan still stops at 10 km, so other theaters only appear inside 6 miles.
 
 Two people can use different zips. A snapshot is cached per zip and radius, so the same neighborhood is not downloaded twice.
 
@@ -20,5 +20,7 @@ CINEMA_API_KEY=your_key_here
 ```
 
 The free plan is €0: 100 requests a week, personal use. Restart the server (`stop.bat` then `run.bat`).
+
+AMC theaters use a second key, from [developers.amctheatres.com](https://developers.amctheatres.com/). AMC has to approve it. Put it in `.env` as `AMC_API_KEY` and restart. Until that key is set, the page says AMC is not loaded.
 
 The first open of **In theaters** downloads the next 7 days and matches films to Trakt by TMDB id, so lists, watched, and favorite actors work. Later opens reuse that copy for 4 days. The next download asks only for days that are not already saved. **Refresh** fills in those new days and does not download a day again.

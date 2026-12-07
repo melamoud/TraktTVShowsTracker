@@ -68,6 +68,8 @@ import com.melamoud.tvtracker.ui.media.MyMediaViewModel
 import com.melamoud.tvtracker.ui.progress.ProgressScreen
 import com.melamoud.tvtracker.ui.progress.ProgressViewModel
 import com.melamoud.tvtracker.ui.search.SearchScreen
+import com.melamoud.tvtracker.ui.theaters.TheatersMediaScreen
+import com.melamoud.tvtracker.ui.theaters.TheatersMediaViewModel
 import com.melamoud.tvtracker.ui.search.SearchViewModel
 import com.melamoud.tvtracker.ui.theme.Background
 import com.melamoud.tvtracker.ui.theme.Primary
@@ -80,10 +82,11 @@ fun AppNav(
     loggedIn: Boolean,
     username: String?,
     isAdmin: Boolean,
+    theatersEnabled: Boolean,
     onOpenLoginUrl: (String) -> Unit,
     onOauthToken: String?,
     onOauthConsumed: () -> Unit,
-    onLoggedIn: (String, Boolean, AlertCounts) -> Unit,
+    onLoggedIn: (String, Boolean, Boolean, AlertCounts) -> Unit,
     onLogout: () -> Unit,
 ) {
     if (!loggedIn) {
@@ -143,7 +146,7 @@ fun AppNav(
                 if (mt != null && id != null) navController.navigate("detail/$mt/$id")
             }
             "progress" -> open.traktId?.let { navController.navigate("progress/$it") }
-            "shows", "movies", "alerts", "search", "latest_movies", "latest_shows", "recommended_movies", "recommended_shows", "preferences" -> {
+            "shows", "movies", "alerts", "search", "latest_movies", "latest_shows", "recommended_movies", "recommended_shows", "theaters", "preferences" -> {
                 navController.navigate(open.dest) {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
@@ -211,6 +214,20 @@ fun AppNav(
                                     }
                                 },
                             )
+                            if (theatersEnabled) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.in_theaters)) },
+                                    trailingIcon = overflowBadge(alertCounts.theatersBadge),
+                                    onClick = {
+                                        menuOpen = false
+                                        navController.navigate("theaters") {
+                                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.recommended_shows)) },
                                 trailingIcon = overflowBadge(alertCounts.recommendedShowsBadge),
@@ -411,6 +428,16 @@ fun AppNav(
                     onSearchActor = ::openActorNameSearch,
                 )
             }
+            composable("theaters") {
+                val vm: TheatersMediaViewModel = viewModel(
+                    factory = TheatersMediaViewModel.factory(container.catalogRepository, onUnread),
+                )
+                TheatersMediaScreen(
+                    vm,
+                    container.baseUrl,
+                    onOpenDetail = ::openDetail,
+                )
+            }
             composable("recommended_shows") {
                 val vm: RecommendedMediaViewModel = viewModel(
                     factory = RecommendedMediaViewModel.factory("shows", container.catalogRepository, onUnread),
@@ -498,6 +525,7 @@ private fun screenTitle(route: String?): String {
         "latest_shows" -> stringResource(R.string.latest_shows)
         "recommended_movies" -> stringResource(R.string.recommended_movies)
         "recommended_shows" -> stringResource(R.string.recommended_shows)
+        "theaters" -> stringResource(R.string.in_theaters)
         "preferences" -> stringResource(R.string.preferences)
         "help" -> "Help"
         "admin" -> "Admin"

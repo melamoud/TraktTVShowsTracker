@@ -117,21 +117,23 @@
 <form method="post" class="form-grid" style="margin-top:1.25rem;" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+  {% if current_user.theaters_enabled %}
   <section>
     <h2>In theaters</h2>
     <p class="meta">
-      Your US zip and how far to look for movies playing nearby. Default is 6 miles.
-      The free showtimes plan stops at 6 miles. Each account has its own location.
+      Your US zip and how far to look. AMC uses this radius, up to 25 miles.
+      Other theaters come from the free showtimes feed, which stops at 6 miles.
     </p>
     <label>Zip
       <input type="text" name="showtimes_zip" inputmode="numeric" maxlength="10"
              value="{{ showtimes_zip or '' }}" placeholder="10001" style="width:7rem;">
     </label>
     <label>Radius (miles)
-      <input type="number" name="showtimes_radius_miles" min="1" max="6"
+      <input type="number" name="showtimes_radius_miles" min="1" max="25"
              value="{{ showtimes_radius or 6 }}" style="width:5rem;">
     </label>
   </section>
+  {% endif %}
 
   <section>
     <h2>Streaming services</h2>

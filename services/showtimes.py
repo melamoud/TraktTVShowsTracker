@@ -28,6 +28,8 @@ CACHE_DAYS = 4
 SHOW_DAYS = 7
 DEFAULT_RADIUS_MILES = 6
 MAX_RADIUS_MILES = 6
+# How far the user can ask to look. The free feed still stops at 6 miles.
+USER_MAX_RADIUS_MILES = 25
 # Free-plan page size, and how many pages one refresh may spend.
 PAGE_SIZE = 50
 MAX_PAGES = 6
@@ -44,6 +46,15 @@ def clamp_radius(value) -> int:
     except (TypeError, ValueError):
         radius = DEFAULT_RADIUS_MILES
     return max(1, min(radius, MAX_RADIUS_MILES))
+
+
+def preferred_radius(value) -> int:
+    """Miles the user asked for. AMC uses this. The free feed still stops at 6."""
+    try:
+        radius = int(value or DEFAULT_RADIUS_MILES)
+    except (TypeError, ValueError):
+        radius = DEFAULT_RADIUS_MILES
+    return max(1, min(radius, USER_MAX_RADIUS_MILES))
 
 
 def miles_to_km(miles: float) -> float:
@@ -310,6 +321,11 @@ def _drop_before(movies: list[dict], today) -> list[dict]:
 
 
 def _movie_key(movie: dict) -> str:
+    if movie.get('trakt_id'):
+        try:
+            return f"trakt:{int(movie['trakt_id'])}"
+        except (TypeError, ValueError):
+            pass
     if movie.get('tmdb_id'):
         return f"tmdb:{movie['tmdb_id']}"
     if movie.get('isa_id'):
@@ -493,9 +509,9 @@ def apply_showtimes_prefs(prefs, zip_raw, radius_raw) -> str | None:
     try:
         radius = int(radius_raw or DEFAULT_RADIUS_MILES)
     except (TypeError, ValueError):
-        return 'Theater radius must be from 1 to 6 miles.'
-    if radius < 1 or radius > MAX_RADIUS_MILES:
-        return 'Theater radius must be from 1 to 6 miles.'
+        return 'Theater radius must be from 1 to 25 miles.'
+    if radius < 1 or radius > USER_MAX_RADIUS_MILES:
+        return 'Theater radius must be from 1 to 25 miles.'
     if zip_code and len(zip_code) != 5:
         return 'Theater zip must be 5 digits.'
     if not zip_code:
@@ -519,7 +535,7 @@ def apply_showtimes_prefs(prefs, zip_raw, radius_raw) -> str | None:
     return None
 
 
-def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
+def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
     """
     Return ``{notice, zip, radius, movies}`` for this user's zip.
 
@@ -598,3 +614,22 @@ def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
         else:
             result['notice'] = 'Theater times could not be loaded. Try Refresh later.'
     return result
+
+
+def cached_theater_movies(zip_code: str, radius_value) -> list[dict]:
+    """Cinema snapshot plus the AMC snapshot for this zip."""
+    _, cinema, _, _ = _read_cache(_cache_key(zip_code, clamp_radius(radius_value)))
+    _, amc, _, _ = _read_cache(f'amc:{zip_code}:{preferred_radius(radius_value)}')
+    if amc and cinema:
+        return _merge_movies(cinema, amc)
+    return amc or cinema
+
+
+def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
+    """Cinema showtimes, with AMC theaters added out to the saved radius."""
+    result = _load_cinema_theaters(user, prefs, force=force)
+    result['radius'] = preferred_radius(getattr(prefs, 'showtimes_radius_miles', None))
+    if current_app.config.get('TESTING'):
+        return result
+    from services.amc_showtimes import merge_amc
+    return merge_amc(result, user, prefs, force=force)

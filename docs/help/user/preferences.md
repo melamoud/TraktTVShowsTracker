@@ -65,7 +65,7 @@ Same rule as **Hide these genres**. Check **India** (or any other country) once.
 
 ## In theaters
 
-**Zip** and **Radius** are yours. **In theaters** lists movies playing near that US zip. The default radius is 6 miles, and 6 is the maximum, because the free showtimes plan stops at about 6 miles. Another account can use a different zip. The free key in `.env` is the only shared piece; an admin creates it once at [api-cinema.com](https://api-cinema.com/en/signup).
+**Zip** and **Radius** are yours. **In theaters** lists movies playing near that US zip. The radius can be 1 to 25 miles. AMC uses the full radius. The free showtimes plan still stops at 6 miles, so other theaters only appear inside that. Another account can use a different zip. An admin creates the free key once at [api-cinema.com](https://api-cinema.com/en/signup) and, for AMC, a vendor key at [developers.amctheatres.com](https://developers.amctheatres.com/).
 
 ## Google Calendar
 

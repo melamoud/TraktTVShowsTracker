@@ -2,6 +2,7 @@ package com.melamoud.tvtracker.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -213,6 +215,8 @@ fun MediaCard(
                         color = TextMuted,
                     )
                 }
+                TheaterListings(item)
+                if (item.traktId > 0) {
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -343,8 +347,65 @@ fun MediaCard(
                     }
                 }
             }
+                }
         }
     }
+    }
+}
+
+@Composable
+private fun TheaterListings(item: MediaItemDto) {
+    val theaters = item.theaters
+    if (theaters.isEmpty()) return
+    val uriHandler = LocalUriHandler.current
+    if (item.traktId <= 0) {
+        Text(
+            "Not on Trakt, so Log and lists are unavailable for this title.",
+            color = TextMuted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+    theaters.forEach { theater ->
+        val head = listOf(theater.name, theater.milesLabel).filter { it.isNotBlank() }.joinToString(" · ")
+        if (head.isNotBlank()) {
+            Text(head, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        if (theater.address.isNotBlank()) {
+            Text(theater.address, color = TextMuted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (theater.website.isNotBlank()) {
+                Text(
+                    "Site",
+                    color = AccentGold,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.clickable { uriHandler.openUri(theater.website) },
+                )
+            }
+            if (theater.mapsUrl.isNotBlank()) {
+                Text(
+                    "Maps",
+                    color = AccentGold,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.clickable { uriHandler.openUri(theater.mapsUrl) },
+                )
+            }
+        }
+        theater.days.forEach { day ->
+            val times = day.times.filter { it.label.isNotBlank() }
+            if (day.label.isBlank() && times.isEmpty()) return@forEach
+            Text(day.label, color = TextMuted, style = MaterialTheme.typography.bodySmall)
+            times.forEach { time ->
+                val booking = time.bookingUrl.takeIf { it.isNotBlank() }
+                Text(
+                    time.label,
+                    color = if (booking != null) AccentGold else TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = if (booking != null) Modifier.clickable { uriHandler.openUri(booking) } else Modifier,
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
     }
 }
 

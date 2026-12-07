@@ -6,6 +6,7 @@ data class UserDto(
     val id: Int,
     val username: String,
     @SerializedName("is_admin") val isAdmin: Boolean = false,
+    @SerializedName("theaters_enabled") val theatersEnabled: Boolean = false,
     @SerializedName("csrf_token") val csrfToken: String? = null,
     @SerializedName("unread_alerts") val unreadAlerts: Int = 0,
     @SerializedName("new_alerts") val newAlerts: Int = 0,
@@ -17,6 +18,8 @@ data class UserDto(
     @SerializedName("recommended_movies_remaining") val recommendedMoviesRemaining: Int = 0,
     @SerializedName("recommended_shows_matches") val recommendedShowsMatches: Int = 0,
     @SerializedName("recommended_shows_remaining") val recommendedShowsRemaining: Int = 0,
+    @SerializedName("theaters_matches") val theatersMatches: Int = 0,
+    @SerializedName("theaters_remaining") val theatersRemaining: Int = 0,
 )
 
 data class AlertCounts(
@@ -26,6 +29,7 @@ data class AlertCounts(
     val latestShowsBadge: String? = null,
     val recommendedMoviesBadge: String? = null,
     val recommendedShowsBadge: String? = null,
+    val theatersBadge: String? = null,
     val fromMe: Boolean = false,
 )
 
@@ -39,6 +43,7 @@ fun UserDto.toAlertCounts() = AlertCounts(
     latestShowsBadge = catalogBadgeLabel(latestShowsMatches, latestShowsRemaining),
     recommendedMoviesBadge = catalogBadgeLabel(recommendedMoviesMatches, recommendedMoviesRemaining),
     recommendedShowsBadge = catalogBadgeLabel(recommendedShowsMatches, recommendedShowsRemaining),
+    theatersBadge = catalogBadgeLabel(theatersMatches, theatersRemaining),
     fromMe = true,
 )
 
@@ -149,6 +154,27 @@ data class MediaItemDto(
     @SerializedName("older_than_marker") val olderThanMarker: Boolean = false,
     val match: CardMatchDto? = null,
     @SerializedName("favorite_actors") val favoriteActors: List<String> = emptyList(),
+    @SerializedName("on_trakt") val onTrakt: Boolean = true,
+    val theaters: List<TheaterDto> = emptyList(),
+)
+
+data class TheaterTimeDto(
+    val label: String = "",
+    @SerializedName("booking_url") val bookingUrl: String = "",
+)
+
+data class TheaterDayDto(
+    val label: String = "",
+    val times: List<TheaterTimeDto> = emptyList(),
+)
+
+data class TheaterDto(
+    val name: String = "",
+    @SerializedName("miles_label") val milesLabel: String = "",
+    val address: String = "",
+    val website: String = "",
+    @SerializedName("maps_url") val mapsUrl: String = "",
+    val days: List<TheaterDayDto> = emptyList(),
 )
 
 data class FilterListDto(
@@ -316,6 +342,9 @@ data class PreferencesResponse(
     @SerializedName("prefs_reminder_disabled") val prefsReminderDisabled: Boolean = false,
     @SerializedName("prefs_reminder_snooze_until") val prefsReminderSnoozeUntil: String? = null,
     val markers: MarkersDto = MarkersDto(),
+    @SerializedName("theaters_enabled") val theatersEnabled: Boolean = false,
+    @SerializedName("showtimes_zip") val showtimesZip: String = "",
+    @SerializedName("showtimes_radius") val showtimesRadius: Int = 6,
 )
 
 data class AlertPrefsDto(
@@ -371,6 +400,26 @@ data class PreferencesSaveRequest(
     @SerializedName("remove_favorite_actor_ids") val removeFavoriteActorIds: List<Int> = emptyList(),
     @SerializedName("prefs_reminder_disabled") val prefsReminderDisabled: Boolean? = null,
     @SerializedName("marker_actions") val markerActions: Map<String, MarkerActionDto> = emptyMap(),
+    @SerializedName("showtimes_zip") val showtimesZip: String? = null,
+    @SerializedName("showtimes_radius") val showtimesRadius: Int? = null,
+)
+
+data class TheatersResponse(
+    val success: Boolean,
+    val message: String? = null,
+    val notice: String = "",
+    @SerializedName("zip_code") val zipCode: String = "",
+    val radius: Int = 6,
+    val items: List<MediaItemDto> = emptyList(),
+    val page: Int = 1,
+    val pages: Int = 1,
+    @SerializedName("per_page") val perPage: Int = 50,
+    val total: Int = 0,
+    val q: String? = null,
+    @SerializedName("hide_watched") val hideWatched: Boolean = true,
+    @SerializedName("hide_lists") val hideLists: Boolean = true,
+    @SerializedName("match_only") val matchOnly: Boolean = false,
+    @SerializedName("found_on_choices") val foundOnChoices: List<String> = emptyList(),
 )
 
 data class CategoryDto(
@@ -761,6 +810,7 @@ data class AdminUserDto(
     val username: String,
     @SerializedName("is_admin") val isAdmin: Boolean = false,
     @SerializedName("is_active_account") val isActiveAccount: Boolean = true,
+    @SerializedName("theaters_enabled") val theatersEnabled: Boolean = false,
     @SerializedName("created_at") val createdAt: String? = null,
     @SerializedName("last_login_at") val lastLoginAt: String? = null,
 )
@@ -777,6 +827,7 @@ data class AdminActionResponse(
     val status: Map<String, Any>? = null,
     @SerializedName("is_active_account") val isActiveAccount: Boolean? = null,
     @SerializedName("is_admin") val isAdmin: Boolean? = null,
+    @SerializedName("theaters_enabled") val theatersEnabled: Boolean? = null,
     val username: String? = null,
     val notified: Int? = null,
 )

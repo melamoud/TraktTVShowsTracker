@@ -162,6 +162,51 @@ def serialize_media_item(row: dict, media_type: str | None = None) -> dict:
             'keywords': list(match.get('keywords') or []),
         },
         'favorite_actors': list(row.get('favorite_actors') or []),
+        'on_trakt': media is not None,
+        'theaters': [_serialize_theater(t) for t in (row.get('theaters') or [])],
+    }
+
+
+def _miles_text(theater: dict) -> str:
+    miles = theater.get('miles')
+    if isinstance(miles, (int, float)):
+        if miles < 0.1:
+            return '< 0.1 mi'
+        return f'{miles:.1f} mi'
+    return str(theater.get('miles_label') or '')
+
+
+def serialize_theater_item(row: dict) -> dict:
+    """A theater card, including titles that have no Trakt id."""
+    item = serialize_media_item(row, 'movie')
+    if row.get('media') is None:
+        item['title'] = row.get('title') or 'Untitled'
+        item['year'] = row.get('year')
+        item['trakt_id'] = 0
+        item['on_trakt'] = False
+        item['overview'] = ''
+        item['poster_url'] = None
+    return item
+
+
+def _serialize_theater(theater: dict) -> dict:
+    days = []
+    for day in theater.get('days') or []:
+        times = [
+            {
+                'label': t.get('label') or '',
+                'booking_url': t.get('booking_url') or '',
+            }
+            for t in (day.get('times') or [])
+        ]
+        days.append({'label': day.get('label') or '', 'times': times})
+    return {
+        'name': theater.get('name') or 'Theater',
+        'miles_label': _miles_text(theater),
+        'address': theater.get('address') or '',
+        'website': theater.get('website') or '',
+        'maps_url': theater.get('maps_url') or '',
+        'days': days,
     }
 
 

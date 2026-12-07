@@ -39,7 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -182,6 +184,32 @@ fun PreferencesScreen(
         state.saveError?.let { Text(it, color = Danger) }
         if (state.saved) {
             Text("Preferences saved", color = Ok)
+        }
+
+        if (state.theatersEnabled) {
+            ExpandableSection("In theaters") {
+                Text(
+                    "US zip and radius. AMC uses this radius, up to 25 miles. Other theaters stop at 6 miles.",
+                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = state.showtimesZip,
+                    onValueChange = viewModel::setShowtimesZip,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("US zip") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    value = state.showtimesRadius,
+                    onValueChange = viewModel::setShowtimesRadius,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Radius (miles, 1–25)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
         }
 
         ExpandableSection("Streaming services") {

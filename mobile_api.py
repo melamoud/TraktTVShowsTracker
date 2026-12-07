@@ -102,6 +102,7 @@ def _user_payload():
         'id': current_user.id,
         'username': current_user.username,
         'is_admin': bool(getattr(current_user, 'is_admin', False)),
+        'theaters_enabled': bool(getattr(current_user, 'theaters_enabled', False)),
         'csrf_token': generate_csrf(),
         'unread_alerts': unread,
         'new_alerts': new_alert_count(current_user.id),
@@ -669,6 +670,41 @@ def api_recommendations(media_type):
     })
 
 
+@mobile_api_bp.route('/theaters', methods=['GET'])
+@login_required
+def api_theaters():
+    """Nearby movies for an account an admin has allowed to use In theaters."""
+    if not current_user.theaters_enabled:
+        return jsonify({'success': False, 'message': 'In theaters is not enabled for this account'}), 404
+    from routes.catalog_routes import _in_theaters_page_data
+    from services.mobile_payloads import serialize_theater_item
+
+    ctx = _in_theaters_page_data()
+    return jsonify({
+        'success': True,
+        'notice': ctx.get('notice') or '',
+        'zip_code': ctx.get('zip_code') or '',
+        'radius': ctx.get('radius') or 6,
+        'items': [serialize_theater_item(row) for row in (ctx.get('rows') or [])],
+        'page': ctx.get('page') or 1,
+        'pages': ctx.get('pages') or 1,
+        'per_page': ctx.get('per_page') or 50,
+        'total': ctx.get('total') or 0,
+        'q': ctx.get('search_q') or '',
+        'hide_watched': bool(ctx.get('hide_watched')),
+        'hide_lists': bool(ctx.get('hide_lists')),
+        'match_only': bool(ctx.get('match_only')),
+        'found_on_choices': found_on_service_choices(current_user),
+    })
+
+
+@mobile_api_bp.route('/theaters/<media_type>/<int:trakt_id>/skip', methods=['POST'])
+@login_required
+def api_theaters_skip(media_type, trakt_id):
+    from routes.catalog_routes import api_skip_theater
+    return api_skip_theater(media_type, trakt_id)
+
+
 @mobile_api_bp.route('/preferences', methods=['GET'])
 @login_required
 def api_preferences():
@@ -766,6 +802,9 @@ def api_preferences():
             'movie': {'trakt_id': markers['movie'].trakt_id, 'title': markers['movie'].title} if markers['movie'] else None,
             'show': {'trakt_id': markers['show'].trakt_id, 'title': markers['show'].title} if markers['show'] else None,
         },
+        'theaters_enabled': bool(current_user.theaters_enabled),
+        'showtimes_zip': (prefs.showtimes_zip or '') if current_user.theaters_enabled else '',
+        'showtimes_radius': int(prefs.showtimes_radius_miles or 6) if current_user.theaters_enabled else 6,
     })
 
 
@@ -948,6 +987,27 @@ def api_preferences_save():
 
     if 'prefs_reminder_disabled' in data:
         prefs.prefs_reminder_disabled = bool(data.get('prefs_reminder_disabled'))
+
+    if current_user.theaters_enabled and 'showtimes_zip' in data:
+        from services.showtimes import apply_showtimes_prefs
+        from services.catalog_badges import invalidate_catalog_badges
+        before_location = (
+            (prefs.showtimes_zip or ''),
+            int(prefs.showtimes_radius_miles or 6),
+        )
+        zip_error = apply_showtimes_prefs(
+            prefs,
+            data.get('showtimes_zip') or '',
+            data.get('showtimes_radius', prefs.showtimes_radius_miles or 6),
+        )
+        if zip_error:
+            return jsonify({'success': False, 'message': zip_error}), 400
+        after_location = (
+            (prefs.showtimes_zip or ''),
+            int(prefs.showtimes_radius_miles or 6),
+        )
+        if after_location != before_location:
+            invalidate_catalog_badges(current_user.id)
 
     marker_actions = data.get('marker_actions') or {}
     if isinstance(marker_actions, dict):
@@ -1358,6 +1418,7 @@ def api_admin_users():
                 'username': u.username,
                 'is_admin': u.is_admin,
                 'is_active_account': u.is_active_account,
+                'theaters_enabled': bool(u.theaters_enabled),
                 'created_at': u.created_at.isoformat() if u.created_at else None,
                 'last_login_at': u.last_login_at.isoformat() if u.last_login_at else None,
             }
@@ -1377,6 +1438,19 @@ def api_admin_toggle_active(user_id):
     user.is_active_account = not user.is_active_account
     db.session.commit()
     return jsonify({'success': True, 'is_active_account': user.is_active_account})
+
+
+@mobile_api_bp.route('/admin/users/<int:user_id>/toggle-theaters', methods=['POST'])
+@login_required
+def api_admin_toggle_theaters(user_id):
+    if not current_user.is_admin:
+        return jsonify({'success': False, 'message': 'Admin required'}), 403
+    user = User.query.get_or_404(user_id)
+    user.theaters_enabled = not user.theaters_enabled
+    db.session.commit()
+    from services.catalog_badges import invalidate_catalog_badges
+    invalidate_catalog_badges(user.id)
+    return jsonify({'success': True, 'theaters_enabled': user.theaters_enabled})
 
 
 @mobile_api_bp.route('/admin/users/<int:user_id>/toggle-admin', methods=['POST'])

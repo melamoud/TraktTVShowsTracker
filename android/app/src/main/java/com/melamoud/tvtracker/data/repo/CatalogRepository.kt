@@ -28,6 +28,7 @@ import com.melamoud.tvtracker.data.api.dto.PrefsReminderRequest
 import com.melamoud.tvtracker.data.api.dto.ProgressResponse
 import com.melamoud.tvtracker.data.api.dto.RecommendedMediaResponse
 import com.melamoud.tvtracker.data.api.dto.SearchResponse
+import com.melamoud.tvtracker.data.api.dto.TheatersResponse
 import com.melamoud.tvtracker.data.api.dto.SimpleResponse
 import com.melamoud.tvtracker.data.api.dto.SyncCatalogResponse
 import com.melamoud.tvtracker.data.api.dto.WidgetResponse
@@ -364,6 +365,28 @@ class CatalogRepository(private val api: TvTrackerApi) {
         api.syncCatalog(mediaType)
     }
 
+    suspend fun theaters(
+        query: String? = null,
+        page: Int = 1,
+        hideWatched: Boolean? = null,
+        hideLists: Boolean? = null,
+        matchOnly: Boolean? = null,
+        refresh: Boolean = false,
+    ): Result<TheatersResponse> = runCatching {
+        api.theaters(
+            query = query?.takeIf { it.length >= 2 },
+            page = page,
+            hideWatched = hideWatched?.let { if (it) 1 else 0 },
+            hideLists = hideLists?.let { if (it) 1 else 0 },
+            matchOnly = matchOnly?.let { if (it) 1 else 0 },
+            refresh = if (refresh) 1 else null,
+        )
+    }.recoverCatching { e -> throw IllegalStateException(AuthLog.userMessage(e), e) }
+
+    suspend fun skipTheater(mediaType: String, traktId: Int) = runCatching {
+        api.skipTheater(mediaType, traktId)
+    }
+
     suspend fun skipRecommendation(mediaType: String, traktId: Int) = runCatching {
         api.skipRecommendation(mediaType, traktId)
     }
@@ -377,6 +400,7 @@ class CatalogRepository(private val api: TvTrackerApi) {
     suspend fun adminUsers() = runCatching { api.adminUsers() }
     suspend fun adminToggleActive(userId: Int) = runCatching { api.adminToggleActive(userId) }
     suspend fun adminToggleAdmin(userId: Int) = runCatching { api.adminToggleAdmin(userId) }
+    suspend fun adminToggleTheaters(userId: Int) = runCatching { api.adminToggleTheaters(userId) }
     suspend fun adminRevokeSessions(userId: Int) = runCatching { api.adminRevokeSessions(userId) }
     suspend fun adminDeleteLocal(userId: Int) = runCatching { api.adminDeleteLocal(userId) }
     suspend fun adminScheduler() = runCatching { api.adminScheduler() }

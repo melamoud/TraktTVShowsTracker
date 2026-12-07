@@ -92,6 +92,7 @@ fun AdminScreen(viewModel: AdminViewModel, onBack: () -> Unit) {
                     busy = state.actionBusy,
                     onToggleActive = { viewModel.toggleActive(user.id) },
                     onToggleAdmin = { viewModel.toggleAdmin(user.id) },
+                    onToggleTheaters = { viewModel.toggleTheaters(user.id) },
                     onRevoke = { viewModel.revokeSessions(user.id) },
                     onDelete = { confirmDelete = user },
                 )
@@ -307,6 +308,7 @@ private fun UserCard(
     busy: Boolean,
     onToggleActive: () -> Unit,
     onToggleAdmin: () -> Unit,
+    onToggleTheaters: () -> Unit,
     onRevoke: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -318,6 +320,10 @@ private fun UserCard(
                 Text("Active", modifier = Modifier.weight(1f))
                 Checkbox(checked = user.isAdmin, enabled = !busy, onCheckedChange = { onToggleAdmin() })
                 Text("Admin")
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = user.theatersEnabled, enabled = !busy, onCheckedChange = { onToggleTheaters() })
+                Text("In theaters")
             }
             HorizontalDivider()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

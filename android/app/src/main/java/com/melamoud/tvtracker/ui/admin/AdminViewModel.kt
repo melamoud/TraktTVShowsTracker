@@ -78,6 +78,7 @@ class AdminViewModel(private val repo: CatalogRepository) : ViewModel() {
     fun runReleaseCheck() = run({ repo.adminRunReleaseCheck() }, "Release check finished")
     fun toggleActive(userId: Int) = run({ repo.adminToggleActive(userId) }, "Active flag toggled")
     fun toggleAdmin(userId: Int) = run({ repo.adminToggleAdmin(userId) }, "Admin flag toggled")
+    fun toggleTheaters(userId: Int) = run({ repo.adminToggleTheaters(userId) }, "In theaters toggled")
     fun revokeSessions(userId: Int) = run({ repo.adminRevokeSessions(userId) }, "Sessions revoked")
     fun deleteLocal(userId: Int) = run({ repo.adminDeleteLocal(userId) }, "User deleted")
     fun dismissAction() { _state.value = _state.value.copy(actionMessage = null) }

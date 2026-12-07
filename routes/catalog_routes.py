@@ -788,6 +788,13 @@ def recommended_shows():
 @login_required
 def in_theaters():
     """Nearby theater movies, with the same card actions as Latest movies."""
+    if not current_user.theaters_enabled:
+        abort(404)
+    return render_template('in_theaters.html', **_in_theaters_page_data())
+
+
+def _in_theaters_page_data() -> dict:
+    """Shared In theaters list for the website and the phone."""
     from services import view_prefs
     from services.dismissed_titles import THEATER_SKIPPED, dismissed_ids
     from services.showtimes import load_in_theaters
@@ -901,27 +908,26 @@ def in_theaters():
                 'match': {'matched': False},
                 'favorite_actors': [],
             })
-    return render_template(
-        'in_theaters.html',
-        title='In theaters',
-        media_type='movie',
-        notice=data.get('notice') or '',
-        zip_code=data.get('zip') or '',
-        radius=data.get('radius') or 6,
-        rows=rows,
-        page=page,
-        pages=pages,
-        per_page=per_page,
-        total=total,
-        page_links=_pagination_pages(page, pages),
-        hide_watched=hide_watched,
-        hide_lists=hide_lists,
-        match_only=match_only,
-        search_q=search_q,
-        log_lists=_log_list_choices(current_user),
-        tmdb_configured=tmdb_is_configured(),
-        streaming_region=current_app.config.get('STREAMING_REGION', 'US'),
-    )
+    return {
+        'title': 'In theaters',
+        'media_type': 'movie',
+        'notice': data.get('notice') or '',
+        'zip_code': data.get('zip') or '',
+        'radius': data.get('radius') or 6,
+        'rows': rows,
+        'page': page,
+        'pages': pages,
+        'per_page': per_page,
+        'total': total,
+        'page_links': _pagination_pages(page, pages),
+        'hide_watched': hide_watched,
+        'hide_lists': hide_lists,
+        'match_only': match_only,
+        'search_q': search_q,
+        'log_lists': _log_list_choices(current_user),
+        'tmdb_configured': tmdb_is_configured(),
+        'streaming_region': current_app.config.get('STREAMING_REGION', 'US'),
+    }
 
 
 def _recommendations_page_data(media_type: str) -> dict:
@@ -2341,6 +2347,8 @@ def api_skip_recommendation(media_type, trakt_id):
 @login_required
 def api_skip_theater(media_type, trakt_id):
     """Drop a title from In theaters without telling Trakt."""
+    if not current_user.theaters_enabled:
+        abort(404)
     if media_type != 'movie':
         return jsonify({'success': False, 'message': 'In theaters is movies only'}), 400
     from services.dismissed_titles import record_theater_skipped

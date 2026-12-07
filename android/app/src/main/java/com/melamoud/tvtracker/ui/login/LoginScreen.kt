@@ -45,14 +45,15 @@ import com.melamoud.tvtracker.ui.theme.TextMuted
 fun LoginScreen(
     viewModel: LoginViewModel,
     onOpenUrl: (String) -> Unit,
-    onLoggedIn: (String, Boolean, AlertCounts) -> Unit,
+    onLoggedIn: (String, Boolean, Boolean, AlertCounts) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.loggedIn, state.username, state.isAdmin, state.navCounts) {
+    LaunchedEffect(state.loggedIn, state.username, state.isAdmin, state.theatersEnabled, state.navCounts) {
         if (state.loggedIn) {
             onLoggedIn(
                 state.username.orEmpty(),
                 state.isAdmin,
+                state.theatersEnabled,
                 state.navCounts,
             )
         }

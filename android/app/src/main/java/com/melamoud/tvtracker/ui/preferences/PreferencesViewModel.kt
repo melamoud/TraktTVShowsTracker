@@ -46,6 +46,9 @@ data class PreferencesUiState(
     val listBusy: Boolean = false,
     val googleCalendar: GoogleCalendarStatusDto? = null,
     val googleCalendarBusy: Boolean = false,
+    val theatersEnabled: Boolean = false,
+    val showtimesZip: String = "",
+    val showtimesRadius: String = "6",
 )
 
 class PreferencesViewModel(
@@ -80,6 +83,9 @@ class PreferencesViewModel(
                         prefsReminderDisabled = it.prefsReminderDisabled,
                         prefsReminderSnoozeUntil = it.prefsReminderSnoozeUntil,
                         markers = it.markers,
+                        theatersEnabled = it.theatersEnabled,
+                        showtimesZip = it.showtimesZip,
+                        showtimesRadius = it.showtimesRadius.toString(),
                     )
                 },
                 onFailure = { _state.value = _state.value.copy(loading = false, error = it.message) },
@@ -441,6 +447,20 @@ class PreferencesViewModel(
         }
     }
 
+    fun setShowtimesZip(value: String) {
+        _state.value = _state.value.copy(
+            showtimesZip = value.filter { it.isDigit() }.take(5),
+            saved = false,
+        )
+    }
+
+    fun setShowtimesRadius(value: String) {
+        _state.value = _state.value.copy(
+            showtimesRadius = value.filter { it.isDigit() }.take(2),
+            saved = false,
+        )
+    }
+
     fun save() {
         viewModelScope.launch {
             val s = _state.value
@@ -465,6 +485,8 @@ class PreferencesViewModel(
                 alerts = s.alerts,
                 removeFavoriteActorIds = emptyList(),
                 prefsReminderDisabled = s.prefsReminderDisabled,
+                showtimesZip = if (s.theatersEnabled) s.showtimesZip else null,
+                showtimesRadius = if (s.theatersEnabled) s.showtimesRadius.toIntOrNull() else null,
             )
             repo.savePreferences(body).fold(
                 onSuccess = { _state.value = _state.value.copy(saving = false, saveError = null, saved = true) },

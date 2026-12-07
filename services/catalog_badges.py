@@ -218,25 +218,17 @@ def _count_latest(user: User, media_type: str) -> dict[str, int | str] | None:
 
 def _count_theaters(user: User) -> dict[str, int | str] | None:
     """Nearby showtimes still new: not watched, not listed, not skipped."""
-    import json
-
-    from models import ShowtimesCache
     from services.dismissed_titles import THEATER_SKIPPED, dismissed_ids
-    from services.showtimes import clamp_radius
+    from services.showtimes import cached_theater_movies
 
+    if not getattr(user, 'theaters_enabled', False):
+        return None
     prefs = user.preferences
     zip_code = (getattr(prefs, 'showtimes_zip', None) or '').strip()
     if not zip_code:
         return None
-    radius = clamp_radius(getattr(prefs, 'showtimes_radius_miles', None))
-    row = ShowtimesCache.query.filter_by(cache_key=f'{zip_code}:{radius}').first()
-    if row is None:
-        return None
-    try:
-        movies = json.loads(row.payload_json or '[]')
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(movies, list) or not movies:
+    movies = cached_theater_movies(zip_code, getattr(prefs, 'showtimes_radius_miles', None))
+    if not movies:
         return None
     ids = []
     for movie in movies:

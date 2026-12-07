@@ -40,6 +40,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
 <p class="muted">
   Movies with a showtime in the next 7 days
   {% if zip_code %}within {{ radius }} miles of {{ zip_code }}{% endif %}.
+  AMC is included out to that radius. Other theaters come from the free feed, which stops at 6 miles.
   The nav badge is <strong>matches / new</strong>: purple preference matches over movies you have not watched, listed, or skipped.
 </p>
 

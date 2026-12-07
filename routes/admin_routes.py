@@ -121,6 +121,23 @@ def toggle_admin(user_id):
     return redirect(url_for('admin.users'))
 
 
+@admin_bp.route('/users/<int:user_id>/toggle-theaters', methods=['POST'])
+@admin_required
+def toggle_theaters(user_id):
+    """Allow or hide In theaters for one account. Off for everyone until set."""
+    user = User.query.get_or_404(user_id)
+    user.theaters_enabled = not bool(user.theaters_enabled)
+    db.session.commit()
+    try:
+        from services.catalog_badges import invalidate_catalog_badges
+        invalidate_catalog_badges(user.id)
+    except Exception:
+        current_app.logger.exception('Could not refresh the In theaters badge')
+    state = 'on' if user.theaters_enabled else 'off'
+    flash(f'In theaters for {user.username} is now {state}.', 'success')
+    return redirect(url_for('admin.users'))
+
+
 @admin_bp.route('/users/<int:user_id>/revoke-sessions', methods=['POST'])
 @admin_required
 def revoke_sessions(user_id):

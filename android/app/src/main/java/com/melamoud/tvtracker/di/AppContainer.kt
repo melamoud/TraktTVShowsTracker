@@ -89,6 +89,7 @@ class AppContainer(context: Context) {
             latestShowsBadge = if (takeCatalog) counts.latestShowsBadge else prev.latestShowsBadge,
             recommendedMoviesBadge = if (takeCatalog) counts.recommendedMoviesBadge else prev.recommendedMoviesBadge,
             recommendedShowsBadge = if (takeCatalog) counts.recommendedShowsBadge else prev.recommendedShowsBadge,
+            theatersBadge = if (takeCatalog) counts.theatersBadge else prev.theatersBadge,
         )
     }
 
