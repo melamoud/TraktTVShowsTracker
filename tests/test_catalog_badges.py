@@ -322,6 +322,52 @@ def test_recs_hides_watched_lists_and_wishlist(app, user):
         assert row['label'] == '1/1'
 
 
+def test_recs_not_interested_stays_out_of_the_badge_while_cached(app, user):
+    """Hide recommendation drops the title even when the cached payload still has it."""
+    with app.app_context():
+        invalidate_catalog_badges()
+        _set_genres(user, ['Drama'])
+        year = discovery_year_cutoff()
+        db.session.add(CachedMedia(
+            media_type='show', trakt_id=511, title='Hidden Match',
+            year=year, genres_json=json.dumps(['Drama']),
+        ))
+        db.session.add(CachedMedia(
+            media_type='show', trakt_id=512, title='Still There',
+            year=year, genres_json=json.dumps(['Comedy']),
+        ))
+        save_recommendations_cache(user, 'show', None, [
+            _rec_entry('show', 511, 'Hidden Match'),
+            _rec_entry('show', 512, 'Still There'),
+        ])
+        from services.dismissed_titles import record_not_interested
+        record_not_interested(user, 'show', 511)
+        db.session.commit()
+        row = catalog_nav_badges(_user(user))['recommended_shows']
+        assert row['label'] == '0/1'
+        assert row['matches'] == 0
+        assert row['remaining'] == 1
+
+
+def test_latest_marker_on_the_only_title_hides_the_badge(app, user):
+    """Reviewed older than this on the last remaining title clears the badge."""
+    with app.app_context():
+        invalidate_catalog_badges()
+        _set_genres(user, ['Drama'])
+        now = datetime(2026, 10, 4, 18, 0, 0)
+        media = _movie(41, title='Only One', genres=['Drama'], listed=now)
+        db.session.add(media)
+        db.session.commit()
+        db.session.add(ReviewMarker(
+            user_id=user, media_type='movie', trakt_id=41,
+            trakt_listed_at=now, title='Only One',
+        ))
+        from services.dismissed_titles import record_reviewed_through
+        record_reviewed_through(user, 'movie', media)
+        db.session.commit()
+        assert catalog_nav_badges(_user(user))['latest_movies'] is None
+
+
 def test_recs_empty_cache_omits_badge(app, user):
     with app.app_context():
         invalidate_catalog_badges()

@@ -6,7 +6,7 @@ Each catalog page (movies / shows) has **one** marker:
 
 The marker uses the title’s **Trakt listing/update time**, not the theatrical release date. Rows at or older than the marker are **dimmed** so you can focus on newer items (you can still page into dimmed history).
 
-You can **Clear marker** from Latest, or from Preferences after changing match filters.
+You can **Clear marker** from Latest, or from Preferences after changing match filters. **Reviewed older than this** updates the Latest nav badge. Marking the last title still in that pile clears the badge.
 
 ## Edited titles stay reviewed
 

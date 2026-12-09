@@ -95,6 +95,7 @@ class DetailViewModel(
     fun skipRecommendation() {
         viewModelScope.launch {
             repo.skipRecommendation(mediaType, traktId)
+            onUnread(repo.alertCounts())
             reload()
         }
     }
@@ -102,6 +103,7 @@ class DetailViewModel(
     fun hideRecommendation() {
         viewModelScope.launch {
             repo.hideRecommendation(mediaType, traktId)
+            onUnread(repo.alertCounts())
             reload()
         }
     }

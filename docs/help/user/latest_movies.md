@@ -2,7 +2,7 @@
 
 Shows titles recently **added or changed in Trakt’s database**, newest Trakt activity first.
 
-The nav badge is **matches / unreviewed** (e.g. `3/12`): purple preference matches over the remaining Latest pile. It follows hide watched, hide list titles, not interested, hidden genres, recent years, and the review marker (only titles *above* the marker that you have not already reviewed). It does **not** shrink when you toggle All titles, genre/keyword filters, availability chips, or title search.
+The nav badge is **matches / unreviewed** (e.g. `3/12`): purple preference matches over the remaining Latest pile. It follows hide watched, hide list titles, not interested, hidden genres, recent years, and the review marker (only titles *above* the marker that you have not already reviewed). It does **not** shrink when you toggle All titles, genre/keyword filters, availability chips, or title search. **Reviewed older than this** and **Hide recommendation** update it, and it hides when nothing unreviewed is left.
 
 ## Matches only + recent years (defaults)
 

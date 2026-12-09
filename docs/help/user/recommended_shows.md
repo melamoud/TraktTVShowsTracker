@@ -2,7 +2,7 @@
 
 Personalized series picks from Trakt — the same Recommendations feed as on Trakt.tv.
 
-The nav badge is **matches / remaining**, the same remaining cached pile as [Recommended movies](recommended_movies). It stays hidden until this account has a recommendations cache.
+The nav badge is **matches / remaining**, the same remaining cached pile as [Recommended movies](recommended_movies). **Skip** and **Hide recommendation** update it, including when that was the last title on the page. It stays hidden until this account has a recommendations cache, and it hides again when nothing is left in the pile.
 
 ## Source
 

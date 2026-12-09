@@ -333,13 +333,19 @@ class RecommendedMediaViewModel(
 
     fun skipRecommendation(item: MediaItemDto) {
         viewModelScope.launch {
-            repo.skipRecommendation(mediaType, item.traktId).onSuccess { reload() }
+            repo.skipRecommendation(mediaType, item.traktId).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 
     fun hideRecommendation(item: MediaItemDto) {
         viewModelScope.launch {
-            repo.hideRecommendation(mediaType, item.traktId).onSuccess { reload() }
+            repo.hideRecommendation(mediaType, item.traktId).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 

@@ -1103,10 +1103,12 @@ def _recommendations_page_data(media_type: str) -> dict:
     if hide_wishlist:
         saved = _saved_title_ids(media_type, [int(m.trakt_id) for m in kept_media])
         kept_media = [m for m in kept_media if int(m.trakt_id) not in saved]
-    from services.dismissed_titles import RECS_SKIPPED, dismissed_ids
+    from services.dismissed_titles import NOT_INTERESTED, RECS_SKIPPED, dismissed_ids
     skipped = dismissed_ids(current_user.id, media_type, RECS_SKIPPED)
-    if skipped:
-        kept_media = [m for m in kept_media if int(m.trakt_id) not in skipped]
+    not_interested = dismissed_ids(current_user.id, media_type, NOT_INTERESTED)
+    dropped = skipped | not_interested
+    if dropped:
+        kept_media = [m for m in kept_media if int(m.trakt_id) not in dropped]
     if hide_watched:
         watched = _watched_title_ids(
             media_type, [int(m.trakt_id) for m in kept_media],

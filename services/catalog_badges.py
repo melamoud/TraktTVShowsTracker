@@ -24,10 +24,13 @@ from services.streaming_matcher import (
 _FEED_SOURCE = 'trakt_db_updates'
 _TTL_SEC = 90.0
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
+_generation = 0
 
 
 def invalidate_catalog_badges(user_id: int | None = None) -> None:
     """Drop in-memory badge counts for one user, or everyone."""
+    global _generation
+    _generation += 1
     if user_id is None:
         _cache.clear()
         return
@@ -42,6 +45,7 @@ def catalog_nav_badges(user: User) -> dict[str, dict[str, int | str] | None]:
     """
     uid = int(user.id)
     now = time.monotonic()
+    generation = _generation
     use_cache = True
     try:
         from flask import current_app, has_app_context
@@ -61,7 +65,8 @@ def catalog_nav_badges(user: User) -> dict[str, dict[str, int | str] | None]:
         'recommended_shows': _count_recs(user, 'show'),
         'theaters': _count_theaters(user),
     }
-    if use_cache:
+    # A skip/hide/review that landed while this count was running must win.
+    if use_cache and generation == _generation:
         _cache[uid] = (now, result)
     return result
 
@@ -301,16 +306,20 @@ def _count_recs(user: User, media_type: str) -> dict[str, int | str] | None:
             CachedMedia.trakt_id.in_(ordered),
         ).all()
     }
-    from services.dismissed_titles import RECS_SKIPPED, dismissed_ids
+    from services.dismissed_titles import NOT_INTERESTED, RECS_SKIPPED, dismissed_ids
 
     watched = _watched_ids(user.id, media_type, ordered)
     listed = _listed_ids(user.id, media_type, ordered)
     wishlisted = _watchlist_ids(user.id, media_type, ordered)
     skipped = dismissed_ids(user.id, media_type, RECS_SKIPPED)
+    not_interested = dismissed_ids(user.id, media_type, NOT_INTERESTED)
 
     remaining_media: list[CachedMedia | None] = []
     for tid in ordered:
-        if tid in watched or tid in listed or tid in wishlisted or tid in skipped:
+        if (
+            tid in watched or tid in listed or tid in wishlisted
+            or tid in skipped or tid in not_interested
+        ):
             continue
         media = media_by_id.get(tid)
         if title_hidden_by_prefs(media, user):

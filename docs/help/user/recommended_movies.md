@@ -2,7 +2,7 @@
 
 Personalized movie picks from Trakt — the same Recommendations feed as on Trakt.tv.
 
-The nav badge is **matches / remaining** (e.g. `3/12`): purple preference matches over cached recs after hide watched, hide wishlist / titles already on your lists, and hidden genres. Genre tabs, Matches only, availability chips, and title search do not change the badge. If recommendations have not been cached yet, the badge is hidden.
+The nav badge is **matches / remaining** (e.g. `3/12`): purple preference matches over cached recs after hide watched, hide wishlist / titles already on your lists, hidden genres, skips, and **Hide recommendation**. Genre tabs, Matches only, availability chips, and title search do not change the badge. **Skip** and **Hide recommendation** update it, including when that was the last title on the page. If recommendations have not been cached yet, or nothing is left in the pile, the badge is hidden.
 
 ## Source
 

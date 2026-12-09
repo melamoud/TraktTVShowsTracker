@@ -213,25 +213,37 @@ class LatestMediaViewModel(
 
     fun reviewMarkerSet(item: MediaItemDto) {
         viewModelScope.launch {
-            repo.reviewMarkerSet(mediaType, item.traktId).onSuccess { reload() }
+            repo.reviewMarkerSet(mediaType, item.traktId).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 
     fun reviewMarkerClear() {
         viewModelScope.launch {
-            repo.reviewMarkerClear(mediaType).onSuccess { reload() }
+            repo.reviewMarkerClear(mediaType).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 
     fun reviewMarkerCaughtUp() {
         viewModelScope.launch {
-            repo.reviewMarkerCaughtUp(mediaType).onSuccess { reload() }
+            repo.reviewMarkerCaughtUp(mediaType).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 
     fun hideRecommendation(item: MediaItemDto) {
         viewModelScope.launch {
-            repo.hideRecommendation(mediaType, item.traktId).onSuccess { reload() }
+            repo.hideRecommendation(mediaType, item.traktId).onSuccess {
+                onUnread(repo.alertCounts())
+                reload()
+            }
         }
     }
 

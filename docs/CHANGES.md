@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-09 — Nav badge drops the last dismissed title
+
+- **Skip**, **Hide recommendation**, and **Reviewed older than this** reload the nav count. Dismissing the last title on the page no longer leaves the old **1/x** up. The badge hides when that pile is empty
+- A hidden recommendation stays out of the Recommended count even if it is still in the saved Trakt list
+- Android **1.0.47** refreshes the overflow badges after those same actions
+
 ## 2026-12-07 — Favorite actors turn a title purple
 
 - A favorite actor in the saved cast is a **Preference match**, same as a genre or keyword. The card, **Matches only**, and the nav badge count it. A hidden genre still wins

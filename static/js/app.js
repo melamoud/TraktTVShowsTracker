@@ -1547,33 +1547,13 @@ document.addEventListener('click', async function (ev) {
     } else if (action === 'recommendation-skip') {
       showPageLoading('Skipping…');
       await apiPost('/api/recommendations/' + mediaType + '/' + traktId + '/skip', {});
-      const row = btn.closest('.media-row');
-      if (row && btn.getAttribute('data-remove-on-hide') === '1') {
-        row.remove();
-      } else {
-        btn.disabled = true;
-        btn.textContent = 'Skipped';
-        btn.title = 'Removed from Recommended in this app';
-      }
-      hidePageLoading();
+      // Reload so the nav badge drops this title. Removing only the card
+      // left the old 1/x up when it was the last one on the page.
+      requestReload();
     } else if (action === 'recommendation-hide') {
       showPageLoading('Hiding…');
       await apiPost('/api/recommendations/' + mediaType + '/' + traktId + '/hide', {});
-      const row = btn.closest('.media-row');
-      if (row && btn.getAttribute('data-remove-on-hide') === '1') {
-        row.remove();
-      } else if (row) {
-        // On Latest/Search/Title the title still belongs in the feed; just
-        // confirm the action inline without removing the row.
-        btn.disabled = true;
-        btn.textContent = 'Hidden from Trakt recs';
-        btn.classList.remove('btn-danger');
-        btn.classList.add('btn-success');
-        btn.title = 'This title is hidden from future Trakt recommendations';
-      } else {
-        requestReload();
-      }
-      hidePageLoading();
+      requestReload();
     } else if (action === 'found-on') {
       const labels = await openFoundOnDialog({
         title: ctx.title || '',
