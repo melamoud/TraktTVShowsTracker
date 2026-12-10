@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} — {{ app_name }}{% endblock %}
+{% block body_class %}{% if print_view %}print-view{% endif %}{% endblock %}
 {% block content %}
 {% set _year = year|default('') %}
 {% set _genres = filter_genres|default([]) %}
@@ -86,6 +87,8 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
     <a class="pill" data-loading data-loading-message="Refreshing from Trakt…" href="?{{ qs(page_n=1) }}&refresh=1" title="Force full re-download of watchlist/watched/lists from Trakt">
       Refresh from Trakt
     </a>
+    <button class="pill pill-btn" type="button" data-action="print-list"
+            title="Open every title for these filters. In the print dialog, choose Save as PDF.">Print / PDF</button>
   </div>
   <form class="search-fields my-filter-band" method="get" action="" data-live-title-filter>
     <div class="pill-row my-view-pills">
@@ -139,6 +142,10 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
   <form id="my-actor-jump" method="get" action="{{ url_for('catalog.search') }}" hidden></form>
 </div>
 
+{% if print_view %}
+<h1 class="print-doc-title">{{ title }}</h1>
+<p class="print-banner no-print">Every title for the current filters{% if total %} ({{ total }}){% endif %}. In the print dialog, choose <strong>Save as PDF</strong>.</p>
+{% endif %}
 <div id="list-results">
 {% if calendar %}
 <div class="cal-header">
@@ -161,7 +168,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
         <a class="cal-event card" href="{{ media_detail_url(ev.media_type, ev.trakt_id) }}"
            data-title="{{ ev.title|e }}">
           {% if ev.poster_url %}
-            <img class="cal-thumb" src="{{ ev.poster_url }}" alt="" width="40" height="60" loading="lazy">
+            <img class="cal-thumb" src="{{ ev.poster_url }}" alt="" width="40" height="60" loading="{{ 'eager' if print_view else 'lazy' }}">
           {% endif %}
           <span class="cal-event-body">
             <span class="cal-event-title">{{ ev.title }}</span>
@@ -185,7 +192,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
                data-title="{{ ev.title|e }}"
                title="{{ ev.title }}{% if ev.label %} — {{ ev.label }}{% endif %}">
               {% if ev.poster_url %}
-                <img class="cal-thumb" src="{{ ev.poster_url }}" alt="" width="28" height="42" loading="lazy">
+                <img class="cal-thumb" src="{{ ev.poster_url }}" alt="" width="28" height="42" loading="{{ 'eager' if print_view else 'lazy' }}">
               {% endif %}
               <span class="cal-event-body">
                 <span class="cal-event-title">{{ ev.title }}</span>
@@ -224,7 +231,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
       <div class="media-poster-col">
         <a class="media-poster" href="{{ media_detail_url(media_type, st.trakt_id) }}">
           {% if m and m.poster_url %}
-            <img src="{{ m.poster_url }}" alt="" width="120" height="180" loading="lazy">
+            <img src="{{ m.poster_url }}" alt="" width="120" height="180" loading="{{ 'eager' if print_view else 'lazy' }}">
           {% else %}
             <div class="poster-missing-sm">No image</div>
           {% endif %}

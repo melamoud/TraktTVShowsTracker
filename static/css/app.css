@@ -1390,3 +1390,44 @@ button.pill:disabled {
   cursor: not-allowed;
   filter: grayscale(0.35);
 }
+
+.print-doc-title {
+  margin: 0 0 .75rem;
+  font-size: 1.4rem;
+}
+.print-banner {
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg2);
+}
+body.print-view .toolbar,
+body.print-view .topnav,
+body.print-view .pager,
+body.print-view .actions,
+body.print-view .cal-nav {
+  display: none !important;
+}
+@media print {
+  .no-print, .topnav, .toolbar, .pager, .actions, .page-loading, .cal-nav {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .media-row, .alert-group, .cal-cell, .cal-event {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #fff !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+  }
+  .media-title a, .media-title, a { color: #111 !important; text-decoration: none; }
+  .meta, .muted, .row-overview { color: #333 !important; }
+  .tag { color: #111; border: 1px solid #bbb; background: #fff; }
+  .alert-group-body, .alert-group-body[hidden] { display: block !important; }
+  img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

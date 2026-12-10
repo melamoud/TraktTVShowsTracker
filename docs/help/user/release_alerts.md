@@ -25,6 +25,8 @@ This is separate from **Streaming vs Found on** (where a title plays / where you
 
 A batch of episodes airing the same day only counts as a **season** alert when the **whole** season drops that day. If more episodes air later (weekly or a partial drop), you get **per-episode** alerts instead.
 
+**Print / PDF** opens every alert for the current filters (Inbox, dismissed, sort, No Found on, title filter, and grouped shows expanded) and the browser print dialog can save that as a PDF.
+
 ## Reading an alert card
 
 Each alert is a compact card: poster with a badge for **what happened**, then the title. Posters are cached when the alert is written (and again when you open Alerts) so the home-screen widget is not a blank tile. When the title matches your genres, keywords, or a favorite actor in the saved cast, the same purple **Preference match** tags as Latest appear (matched genres and keywords).

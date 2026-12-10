@@ -47,6 +47,20 @@ def test_episode_alert_stores_media_fields(app, user):
         assert 'Available on' not in note.message  # providers render as tags
 
 
+def test_notifications_print_view_includes_the_card(app, client, user):
+    _episode_alert(app, user)
+    with app.app_context():
+        media = CachedMedia.query.filter_by(media_type='show', trakt_id=7701).one()
+        media.poster_url = '/static/posters/silo.jpg'
+        db.session.commit()
+    login_client(client, app, user)
+    html = client.get('/notifications?print=1&hide_read=1').get_data(as_text=True)
+    assert 'print-view' in html
+    assert 'Silo' in html
+    assert 'Save as PDF' in html
+    assert 'loading="eager"' in html
+
+
 def test_notifications_page_renders_episode_card(app, client, user):
     _episode_alert(app, user)
     with app.app_context():

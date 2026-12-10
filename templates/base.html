@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=28">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=29">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   {% if current_user.is_authenticated %}
   {% set ep = request.endpoint or '' %}
   <nav class="topnav" aria-label="Main">
@@ -225,7 +225,10 @@
     'search_templates': found_on_search_templates
   }|tojson }}</script>
   {% endif %}
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=30"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=31"></script>
+  {% if print_view|default(false) %}
+  <script>window.addEventListener('load', function () { window.print(); });</script>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

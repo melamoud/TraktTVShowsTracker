@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Alerts — {{ app_name }}{% endblock %}
+{% block body_class %}{% if print_view %}print-view{% endif %}{% endblock %}
 {% block content %}
 {% set q_hide = 1 if hide_read else 0 %}
 {% set q_group = 1 if group_shows else 0 %}
@@ -29,6 +30,8 @@
       <span class="pill on" title="Newest alerts first (pinned titles still stay on top)">Newest first</span>
       <a class="pill" href="{{ url_for('user.notifications', hide_read=q_hide, sort='asc', group_shows=q_group, inbox=q_inbox) }}" title="Oldest alerts first">Oldest first</a>
     {% endif %}
+    <button class="pill pill-btn" type="button" data-action="print-list"
+            title="Open every alert for these filters. In the print dialog, choose Save as PDF.">Print / PDF</button>
     <a class="pill {% if no_found_on %}on{% endif %}"
        href="{{ url_for('user.notifications', hide_read=q_hide, sort=sort, group_shows=q_group, inbox=q_inbox, no_found_on=(0 if no_found_on else 1)) }}"
        title="Only alerts for titles that do not have Found on yet, so you can set it">No Found on</a>
@@ -88,6 +91,10 @@
   </form>
 </div>
 
+{% if print_view %}
+<h1 class="print-doc-title">Alerts</h1>
+<p class="print-banner no-print">Every alert for the current filters{% if entries %} ({{ entries|length }}){% endif %}. In the print dialog, choose <strong>Save as PDF</strong>. Grouped shows are expanded.</p>
+{% endif %}
 <div id="list-results">
 <div class="media-list">
   {% for entry in entries %}
@@ -102,7 +109,7 @@
             <div class="media-poster-col">
               <span class="media-poster">
                 {% if entry.media.poster_url %}
-                  <img src="{{ entry.media.poster_url }}" alt="" width="120" height="180" loading="lazy">
+                  <img src="{{ entry.media.poster_url }}" alt="" width="120" height="180" loading="{{ 'eager' if print_view else 'lazy' }}">
                 {% else %}
                   <div class="poster-missing-sm">No image</div>
                 {% endif %}
@@ -171,7 +178,7 @@
             </div>
           </div>
         </div>
-        <div class="alert-group-body" hidden>
+        <div class="alert-group-body"{% if not print_view %} hidden{% endif %}>
           {% for card in entry.cards %}
             {% set nested = true %}
             {% include '_alert_card.html' %}

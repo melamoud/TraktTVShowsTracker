@@ -1132,6 +1132,26 @@ document.addEventListener('click', async function (ev) {
   ev.preventDefault();
 
   const action = btn.getAttribute('data-action');
+  if (action === 'print-list') {
+    const form = document.querySelector('form[data-live-title-filter]');
+    const params = new URLSearchParams();
+    if (form) {
+      new FormData(form).forEach(function (value, key) {
+        if (key === 'q' || key === 'page' || key === 'print') return;
+        params.append(key, value);
+      });
+      const input = form.querySelector('input[name="q"]');
+      const q = input ? input.value.trim() : '';
+      if (q.length >= 2) params.set('q', q);
+    } else {
+      new URLSearchParams(location.search).forEach(function (value, key) {
+        if (key !== 'print' && key !== 'page') params.append(key, value);
+      });
+    }
+    params.set('print', '1');
+    window.open(location.pathname + '?' + params.toString(), '_blank', 'noopener');
+    return;
+  }
   const ctx = rowContext(btn);
   const mediaType = ctx.mediaType;
   const traktId = ctx.traktId;

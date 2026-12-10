@@ -1,5 +1,10 @@
 # Changes log
 
+## 2026-12-09 — Print a full filtered list to PDF
+
+- **Print / PDF** on My movies, My shows, and Alerts opens every title for the current filters, across all pages, as the same cards
+- The browser print dialog can save that page as a PDF. Weekly, daily, and monthly print the calendar on screen. Grouped show alerts are expanded
+
 ## 2026-12-09 — Nav badge drops the last dismissed title
 
 - **Skip**, **Hide recommendation**, and **Reviewed older than this** reload the nav count. Dismissing the last title on the page no longer leaves the old **1/x** up. The badge hides when that pile is empty

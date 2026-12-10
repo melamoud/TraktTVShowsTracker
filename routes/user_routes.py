@@ -875,6 +875,9 @@ def _my_media(media_type: str):
             )
 
     per_page = _per_page(f'my_{media_type}')
+    print_view = request.args.get('print') == '1'
+    # Calendar print is the period on screen. List print includes every page.
+    full_list = print_view and not calendar_ctx
     try:
         page = max(int(request.args.get('page', 1)), 1)
     except (TypeError, ValueError):
@@ -895,28 +898,41 @@ def _my_media(media_type: str):
             }
         ranked = order_shows_newest_aired(raw_states, media_by_tid, today)
         total = len(ranked)
-        pages = max((total + per_page - 1) // per_page, 1) if total else 1
-        if page > pages:
-            page = pages
-        states = ranked[(page - 1) * per_page: page * per_page]
+        if full_list:
+            states = ranked
+            pages = 1
+            page = 1
+        else:
+            pages = max((total + per_page - 1) // per_page, 1) if total else 1
+            if page > pages:
+                page = pages
+            states = ranked[(page - 1) * per_page: page * per_page]
     else:
         total = q.count()
-        pages = max((total + per_page - 1) // per_page, 1) if total else 1
-        if page > pages:
-            page = pages
+        if full_list:
+            pages = 1
+            page = 1
+        else:
+            pages = max((total + per_page - 1) // per_page, 1) if total else 1
+            if page > pages:
+                page = pages
 
         if newest_aired:
             # Pins as a group on top; within pins (and the rest) newest release first.
-            states = (
-                q.order_by(
-                    UserMediaState.pinned.desc(),
-                    CachedMedia.released_at.desc(),
-                    UserMediaState.id.desc(),
-                )
-                .offset((page - 1) * per_page)
-                .limit(per_page)
-                .all()
+            ordered = q.order_by(
+                UserMediaState.pinned.desc(),
+                CachedMedia.released_at.desc(),
+                UserMediaState.id.desc(),
             )
+            if full_list:
+                states = ordered.all()
+            else:
+                states = (
+                    ordered
+                    .offset((page - 1) * per_page)
+                    .limit(per_page)
+                    .all()
+                )
         else:
             # Meaningful DB sort (page-only; no full fetch):
             # Pinned first (newest pin first), then:
@@ -932,18 +948,22 @@ def _my_media(media_type: str):
                 (UserMediaState.last_watched_at.isnot(None), 1),
                 else_=2,
             )
-            states = (
-                q.order_by(
-                    UserMediaState.pinned.desc(),
-                    UserMediaState.pinned_at.desc(),
-                    sort_bucket.asc(),
-                    UserMediaState.last_watched_at.desc(),
-                    UserMediaState.id.desc(),
-                )
-                .offset((page - 1) * per_page)
-                .limit(per_page)
-                .all()
+            ordered = q.order_by(
+                UserMediaState.pinned.desc(),
+                UserMediaState.pinned_at.desc(),
+                sort_bucket.asc(),
+                UserMediaState.last_watched_at.desc(),
+                UserMediaState.id.desc(),
             )
+            if full_list:
+                states = ordered.all()
+            else:
+                states = (
+                    ordered
+                    .offset((page - 1) * per_page)
+                    .limit(per_page)
+                    .all()
+                )
     trakt_ids = [s.trakt_id for s in states]
     try:
         ensure_media_cached(media_type, trakt_ids)
@@ -1007,11 +1027,14 @@ def _my_media(media_type: str):
     tmdb_ok = tmdb_is_configured()
     try:
         to_enrich = [media_rows[tid] for tid in trakt_ids if tid in media_rows]
-        enrich_media_list_for_display(to_enrich, max_fetches=len(to_enrich))
+        # Print uses what is already saved. A full library must not wait on Trakt.
+        enrich_cap = 0 if print_view else len(to_enrich)
+        enrich_media_list_for_display(to_enrich, max_fetches=enrich_cap)
         provider_fetches = 0
         for media in to_enrich:
             if (
-                tmdb_ok
+                not print_view
+                and tmdb_ok
                 and media.tmdb_id
                 and not media.providers
                 and provider_fetches < per_page
@@ -1086,7 +1109,8 @@ def _my_media(media_type: str):
 
     from services.cast_service import attach_favorite_actors, ensure_cast_for_page
     from services.streaming_matcher import match_preferences
-    ensure_cast_for_page([row.get('media') for row in rows])
+    if not print_view:
+        ensure_cast_for_page([row.get('media') for row in rows])
     attach_favorite_actors(current_user, rows)
     for row in rows:
         media = row.get('media')
@@ -1131,6 +1155,7 @@ def _my_media(media_type: str):
         'tmdb_configured': tmdb_ok,
         'streaming_region': current_app.config.get('STREAMING_REGION', 'US'),
         'title': 'My Movies' if media_type == 'movie' else 'My Shows',
+        'print_view': print_view,
     }
 
 
@@ -2353,7 +2378,9 @@ def _collect_alert_cards(*, force_inbox=None) -> dict:
 @login_required
 def notifications():
     """List in-app notifications for the current user."""
-    return render_template('notifications.html', **_collect_alert_cards())
+    ctx = _collect_alert_cards()
+    ctx['print_view'] = request.args.get('print') == '1'
+    return render_template('notifications.html', **ctx)
 
 
 @user_bp.route('/notifications/read-all', methods=['POST'])

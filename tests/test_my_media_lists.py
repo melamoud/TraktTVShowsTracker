@@ -285,6 +285,35 @@ def test_my_movies_pages_current_slice_only(app, client, user):
     assert len(enrich.call_args.args[0]) <= 10
 
 
+def test_my_movies_print_includes_every_page(app, client, user):
+    """Print / PDF uses the same filters and includes titles past page 1."""
+    with app.app_context():
+        prefs = UserPreference.query.filter_by(user_id=user).one()
+        prefs.default_selected_list_ids_json = '["watchlist"]'
+        for tid in range(1, 26):
+            _seed_state(user, trakt_id=tid, on_watchlist=True)
+            db.session.add(CachedMedia(
+                media_type='movie', trakt_id=tid, title=f'Movie {tid}', year=2020,
+            ))
+        db.session.commit()
+
+    login_client(client, app, user)
+    with patch('routes.user_routes.ensure_user_media_fresh', return_value=False), \
+         patch('routes.user_routes.trakt_client.get_personal_lists', return_value=[]), \
+         patch('routes.user_routes.ensure_media_cached'), \
+         patch('routes.user_routes.enrich_media_list_for_display') as enrich:
+        resp = client.get(
+            '/my/movies?lists_set=1&lists=watchlist&filter=lists&per_page=10&print=1',
+        )
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert 'print-view' in html
+    assert html.count('class="media-row"') == 25
+    assert 'page 1/' not in html
+    enrich.assert_called_once()
+    assert enrich.call_args.kwargs.get('max_fetches') == 0
+
+
 def test_my_shows_orders_by_progress_then_last_watched(app, client, user):
     """In-progress first, then recently watched; never-started last."""
     with app.app_context():

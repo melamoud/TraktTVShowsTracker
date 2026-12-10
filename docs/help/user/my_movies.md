@@ -22,6 +22,8 @@ Opening this page uses a local cache. **Watchlist and personal-list membership**
 
 Long lists are paged (10 / 50 / 100 per page, same as Latest). Only the current page of titles is loaded and enriched.
 
+**Print / PDF** opens every title for the current filters (all pages, including the title box and More filters) in a print view. In the browser print dialog, choose **Save as PDF**. Weekly, daily, and monthly print the calendar you are looking at.
+
 Filter choices and page size are remembered for your account when you leave and come back.
 
 ## Actions

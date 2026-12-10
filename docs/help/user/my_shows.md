@@ -12,6 +12,8 @@ Each show card shows **x / y episodes watched** and **Next: SxEy — title · ai
 
 **No Found on** keeps only shows that do not have **Found on** yet, so you can set it. It is remembered and covers every page.
 
+**Print / PDF** opens every show for the current filters, across all pages, and the browser print dialog can save that as a PDF.
+
 Filter choices (status, Lists…, titles per page, No Found on) are remembered for your account. Leaving My shows and coming back via the menu restores the same settings.
 
 **View: List / Newest aired / Weekly / Daily / Monthly** — switch between the normal title rows, a **Newest aired** sort (shows sorted by the air date of their latest episode — including shows you’re caught up on — movies by release date; future titles hidden), and a Trakt-style **calendar**. The calendar uses Trakt’s **My calendar** limited to your current **Lists…** selection and status filter; click an entry to open the title. A clock time such as HBO’s `1:00 UTC` lands on the previous evening. A midnight `00:00 UTC` stamp stays on that labeled day, so the calendar does not shift. View modes are remembered. **Newest aired** is a pure cache view: the background job keeps last-aired dates fresh (33 days back / 33 ahead via My calendar for watchlisted shows, plus per-show checks for list-only titles), so the page loads instantly even on big collections. A show that already has aired episodes still appears if the last-aired date is not cached yet (it sorts by premiere until the job fills the date). Pins stay on top.

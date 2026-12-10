@@ -9,7 +9,7 @@
       <a class="media-poster"
          href="{{ media_detail_url(m.media_type, m.trakt_id) }}">
         {% if m.poster_url %}
-          <img src="{{ m.poster_url }}" alt="" width="120" height="180" loading="lazy">
+          <img src="{{ m.poster_url }}" alt="" width="120" height="180" loading="{{ 'eager' if print_view else 'lazy' }}">
         {% else %}
           <div class="poster-missing-sm">No image</div>
         {% endif %}
