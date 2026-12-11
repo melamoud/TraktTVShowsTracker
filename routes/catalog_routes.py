@@ -826,7 +826,9 @@ def _in_theaters_page_data() -> dict:
     """Shared In theaters list for the website and the phone."""
     from services import view_prefs
     from services.dismissed_titles import THEATER_SKIPPED, dismissed_ids
-    from services.showtimes import load_in_theaters
+    from services.showtimes import (
+        dismissed_listing_keys, listing_dismiss_key, load_in_theaters,
+    )
     from services.streaming_matcher import match_preferences, title_hidden_by_prefs
     from services.tmdb_client import is_configured as tmdb_is_configured
 
@@ -860,10 +862,16 @@ def _in_theaters_page_data() -> dict:
     watched = _watched_title_ids('movie', ids) if hide_watched else set()
     listed = _saved_title_ids('movie', ids) if hide_lists else set()
     skipped = dismissed_ids(current_user.id, 'movie', THEATER_SKIPPED)
+    dismissed_listings = dismissed_listing_keys(current_user.id)
     shells = []
     for movie in data['movies']:
         tid = int(movie['trakt_id']) if movie.get('trakt_id') else None
         media = media_by_id.get(tid) if tid else None
+        dismiss_key = listing_dismiss_key(
+            movie.get('isa_id') or '', movie.get('title') or '', movie.get('year'),
+        )
+        if not tid and dismiss_key in dismissed_listings:
+            continue
         if tid and tid in skipped:
             continue
         if media and title_hidden_by_prefs(media, current_user):
@@ -884,6 +892,7 @@ def _in_theaters_page_data() -> dict:
         shells.append({
             'media': media,
             'isa_id': movie.get('isa_id') or '',
+            'dismiss_key': dismiss_key,
             'title': (media.title if media else None) or movie.get('title') or 'Untitled',
             'year': (media.year if media else None) or movie.get('year'),
             'theaters': movie.get('theaters') or [],
@@ -933,6 +942,7 @@ def _in_theaters_page_data() -> dict:
             rows.append({
                 'media': None,
                 'isa_id': shell.get('isa_id') or '',
+                'dismiss_key': shell.get('dismiss_key') or '',
                 'title': shell['title'],
                 'year': shell['year'],
                 'theaters': shell['theaters'],
@@ -2393,6 +2403,24 @@ def api_skip_theater(media_type, trakt_id):
     db.session.commit()
     _invalidate_catalog_badges()
     return jsonify({'success': True, 'skipped': True, 'trakt_id': int(trakt_id)})
+
+
+@catalog_bp.route('/api/theaters/dismiss', methods=['POST'])
+@login_required
+def api_dismiss_theater_listing():
+    """Drop an In theaters listing that has no Trakt movie."""
+    if not current_user.theaters_enabled:
+        abort(404)
+    from services.showtimes import dismiss_theater_listing
+
+    payload = request.get_json(silent=True) or {}
+    message = dismiss_theater_listing(
+        current_user.id, payload.get('listing_key') or request.form.get('listing_key') or '',
+    )
+    if message:
+        return jsonify({'success': False, 'message': message}), 400
+    db.session.commit()
+    return jsonify({'success': True, 'dismissed': True})
 
 
 @catalog_bp.route('/api/recommendations/<media_type>/<int:trakt_id>/hide', methods=['POST'])

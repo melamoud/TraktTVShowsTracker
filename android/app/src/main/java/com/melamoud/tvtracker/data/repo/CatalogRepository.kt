@@ -9,6 +9,7 @@ import com.melamoud.tvtracker.data.api.dto.AlertCounts
 import com.melamoud.tvtracker.data.api.dto.toAlertCounts
 import com.melamoud.tvtracker.data.api.dto.AlertsResponse
 import com.melamoud.tvtracker.data.api.dto.AssignListingRequest
+import com.melamoud.tvtracker.data.api.dto.DismissListingRequest
 import com.melamoud.tvtracker.data.api.dto.CommentResponse
 import com.melamoud.tvtracker.data.api.dto.FavoriteActorResponse
 import com.melamoud.tvtracker.data.api.dto.FeedbackResponse
@@ -386,6 +387,13 @@ class CatalogRepository(private val api: TvTrackerApi) {
 
     suspend fun skipTheater(mediaType: String, traktId: Int) = runCatching {
         api.skipTheater(mediaType, traktId)
+    }
+
+    suspend fun dismissTheaterListing(listingKey: String) = runCatching {
+        val response = api.dismissTheaterListing(DismissListingRequest(listingKey))
+        if (!response.success) {
+            throw IllegalStateException(response.message ?: "Could not dismiss that listing")
+        }
     }
 
     suspend fun assignTheaterListing(listingId: String, traktId: Int) = runCatching {

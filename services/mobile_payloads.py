@@ -187,6 +187,7 @@ def serialize_theater_item(row: dict) -> dict:
         item['overview'] = ''
         item['poster_url'] = None
     item['listing_id'] = row.get('isa_id') or ''
+    item['dismiss_key'] = row.get('dismiss_key') or ''
     return item
 
 

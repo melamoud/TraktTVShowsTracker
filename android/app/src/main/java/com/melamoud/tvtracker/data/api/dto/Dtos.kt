@@ -52,6 +52,10 @@ data class AssignListingRequest(
     @SerializedName("trakt_id") val traktId: Int,
 )
 
+data class DismissListingRequest(
+    @SerializedName("listing_key") val listingKey: String,
+)
+
 data class SimpleResponse(
     val success: Boolean,
     val message: String? = null,
@@ -161,6 +165,7 @@ data class MediaItemDto(
     @SerializedName("favorite_actors") val favoriteActors: List<String> = emptyList(),
     @SerializedName("on_trakt") val onTrakt: Boolean = true,
     @SerializedName("listing_id") val listingId: String = "",
+    @SerializedName("dismiss_key") val dismissKey: String = "",
     val theaters: List<TheaterDto> = emptyList(),
 )
 

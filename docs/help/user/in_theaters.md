@@ -11,7 +11,7 @@ The nav badge is **matches / new** (for example `3/12`): purple preference match
 - **Skip** removes that movie from this list only. Trakt is not told.
 - **Log**, **Set lists…**, **Rate…**, **Favorite**, **Mark watched**, and **Found on…** work the same way as on Latest.
 - **Hide recommendation** is Trakt “Not interested”.
-- A listing with no year and no ids is attached when one Trakt movie has that title. A listing that is still unmatched says it is not on Trakt. **Search** opens Search in this app with that title filled in. **Use this title** on a result saves that movie on the listing, and the card then has the usual actions.
+- A listing with no year and no ids is attached when one Trakt movie has that title. A listing that is still unmatched says it is not on Trakt. **Search** opens Search in this app with that title filled in. **Use this title** on a result saves that movie on the listing, and the card then has the usual actions. **Dismiss** removes that unmatched listing from this list. A later refresh does not put it back.
 
 **Hiding watched** and **Hiding list titles** are on by default, so a movie leaves the list after you log it onto a list or mark it watched.
 

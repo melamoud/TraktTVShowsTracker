@@ -757,6 +757,51 @@ def apply_listing_links(movies: list[dict]) -> None:
             movie['year'] = row.year or movie.get('year')
 
 
+def listing_dismiss_key(isa_id: str = '', title: str = '', year=None) -> str:
+    """Stable id for an In theaters row that has no Trakt movie."""
+    isa = (isa_id or '').strip()
+    if isa and len(isa) <= 80 and not any(ch.isspace() for ch in isa):
+        return isa
+    label = ' '.join((title or 'Untitled').split()).casefold()
+    year_bit = ''
+    try:
+        if year not in (None, ''):
+            year_bit = str(int(year))
+    except (TypeError, ValueError):
+        year_bit = ''
+    return f'title:{label}|{year_bit}'[:160]
+
+
+def dismissed_listing_keys(user_id: int) -> set[str]:
+    """Listing keys this user removed from In theaters."""
+    from models import UserDismissedTheaterListing
+
+    rows = (
+        UserDismissedTheaterListing.query
+        .filter_by(user_id=user_id)
+        .with_entities(UserDismissedTheaterListing.listing_key)
+        .all()
+    )
+    return {row[0] for row in rows}
+
+
+def dismiss_theater_listing(user_id: int, listing_key: str) -> str | None:
+    """Remember a no-Trakt listing so the next refresh does not show it."""
+    from models import UserDismissedTheaterListing
+
+    key = (listing_key or '').strip()
+    if not key or len(key) > 160:
+        return 'That listing cannot be dismissed.'
+    exists = UserDismissedTheaterListing.query.filter_by(
+        user_id=user_id, listing_key=key,
+    ).first()
+    if exists is None:
+        db.session.add(UserDismissedTheaterListing(
+            user_id=user_id, listing_key=key,
+        ))
+    return None
+
+
 def assign_listing(isa_id: str, trakt_id: int, user) -> str | None:
     """Remember that this theater listing is that Trakt movie."""
     isa_id = (isa_id or '').strip()

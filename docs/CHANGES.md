@@ -1,5 +1,10 @@
 # Changes log
 
+## 2026-12-11 — Dismiss an In theaters listing that is not on Trakt
+
+- **Dismiss** on a listing with no Trakt movie removes it from In theaters. A refresh does not bring it back
+- Android **1.0.49** shows **Dismiss** next to **Search** on those cards
+
 ## 2026-12-11 — Actor search keeps its filters and no longer locks the database
 
 - **Titles** on a favorite actor uses the same Search screen, including Shows or Movies if that is what you last chose

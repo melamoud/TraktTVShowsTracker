@@ -79,6 +79,7 @@ fun MediaCard(
     onTrakt: (() -> Unit)? = null,
     onOpen: (() -> Unit)? = null,
     onSearch: (() -> Unit)? = null,
+    onDismissListing: (() -> Unit)? = null,
     onUseListing: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -240,13 +241,25 @@ fun MediaCard(
                         modifier = Modifier.clickable { onUseListing() },
                     )
                 }
-                if (item.traktId <= 0 && onSearch != null) {
-                    Text(
-                        "Search",
-                        color = AccentGold,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.clickable { onSearch() },
-                    )
+                if (item.traktId <= 0 && (onSearch != null || onDismissListing != null)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (onSearch != null) {
+                            Text(
+                                "Search",
+                                color = AccentGold,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.clickable { onSearch() },
+                            )
+                        }
+                        if (onDismissListing != null) {
+                            Text(
+                                "Dismiss",
+                                color = Danger,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.clickable { onDismissListing() },
+                            )
+                        }
+                    }
                 }
                 TheaterListings(item)
                 if (item.traktId > 0) {

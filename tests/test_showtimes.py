@@ -538,3 +538,50 @@ def test_assigned_trakt_id_sticks_on_the_listing(app, user):
     assert movies[0]['trakt_id'] == 715370
     assert movies[0]['title'] == 'Wild Horse Nine'
     assert movies[0]['year'] == 2026
+
+
+def test_unmatched_listing_stays_gone_after_dismiss(app, client, user):
+    movies = [{
+        'isa_id': 'amc:999',
+        'title': 'Dirty Listing',
+        'year': 2026,
+        'trakt_id': None,
+        'theaters': [{'name': 'AMC', 'miles': 2.0, 'days': [
+            {'label': 'Soon', 'times': [{'label': '7:30 PM'}]},
+        ]}],
+    }, {
+        'isa_id': 'amc:1000',
+        'title': 'Kept Listing',
+        'year': 2026,
+        'trakt_id': None,
+        'theaters': [{'name': 'AMC', 'miles': 3.0, 'days': [
+            {'label': 'Soon', 'times': [{'label': '8:00 PM'}]},
+        ]}],
+    }]
+    with app.app_context():
+        account = db.session.get(User, user)
+        account.theaters_enabled = True
+        prefs = UserPreference.query.filter_by(user_id=user).one()
+        prefs.showtimes_zip = '10001'
+        prefs.showtimes_radius_miles = 6
+        db.session.add(ShowtimesCache(
+            cache_key='10001:6',
+            payload_json=json.dumps(movies),
+            fetched_at=datetime.utcnow(),
+        ))
+        db.session.commit()
+        app.config['CINEMA_API_KEY'] = 'test-key'
+
+    login_client(client, app, user)
+    html = client.get('/theaters').get_data(as_text=True)
+    assert 'Dirty Listing' in html
+    assert 'Kept Listing' in html
+    assert 'data-action="theater-dismiss"' in html
+    resp = client.post('/api/theaters/dismiss', json={'listing_key': 'amc:999'})
+    assert resp.status_code == 200
+    assert resp.get_json()['dismissed'] is True
+    html = client.get('/theaters').get_data(as_text=True)
+    assert 'Dirty Listing' not in html
+    assert 'Kept Listing' in html
+    blank = client.post('/api/theaters/dismiss', json={'listing_key': '   '})
+    assert blank.status_code == 400

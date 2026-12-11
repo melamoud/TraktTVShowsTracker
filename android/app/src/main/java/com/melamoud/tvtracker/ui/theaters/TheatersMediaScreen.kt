@@ -142,6 +142,7 @@ fun TheatersMediaScreen(
                             onTrakt = if (onTrakt) {{ uriHandler.openUri("https://trakt.tv/movies/${item.slug ?: item.traktId}") }} else null,
                             onOpen = if (onTrakt) {{ onOpenDetail("movie", item.traktId) }} else null,
                             onSearch = if (onTrakt) null else {{ onSearchTitle(item.title, item.listingId) }},
+                            onDismissListing = if (onTrakt || item.dismissKey.isBlank()) null else {{ viewModel.dismissListing(item) }},
                         )
                     }
                     if (state.pages > 1) {

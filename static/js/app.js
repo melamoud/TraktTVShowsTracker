@@ -1448,6 +1448,25 @@ document.addEventListener('click', async function (ev) {
     return;
   }
 
+  if (action === 'theater-dismiss') {
+    const listingKey = btn.getAttribute('data-listing-key') || '';
+    if (!listingKey) return;
+    btn.disabled = true;
+    showPageLoading('Dismissing…');
+    try {
+      await apiPost('/api/theaters/dismiss', { listing_key: listingKey });
+      requestReload();
+    } catch (err) {
+      alert(err.message || String(err));
+    } finally {
+      if (!pageReloadPending) {
+        btn.disabled = false;
+        hidePageLoading();
+      }
+    }
+    return;
+  }
+
   if (!mediaType || traktId === null || traktId === '') return;
 
   btn.disabled = true;

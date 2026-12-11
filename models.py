@@ -48,6 +48,9 @@ class User(UserMixin, db.Model):
     dismissed_titles = db.relationship(
         'UserDismissedTitle', backref='user', cascade='all, delete-orphan',
     )
+    dismissed_theater_listings = db.relationship(
+        'UserDismissedTheaterListing', backref='user', cascade='all, delete-orphan',
+    )
     found_on = db.relationship('MediaFoundOn', backref='user', cascade='all, delete-orphan')
     favorite_actors = db.relationship('UserFavoriteActor', backref='user', cascade='all, delete-orphan')
     notifications = db.relationship('Notification', backref='user', cascade='all, delete-orphan')
@@ -703,6 +706,22 @@ class GoogleOAuthState(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     client_kind = db.Column(db.String(16), nullable=False)  # web | android
     expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class UserDismissedTheaterListing(db.Model):
+    """An In theaters listing with no Trakt movie that this user removed."""
+
+    __tablename__ = 'user_dismissed_theater_listings'
+    __table_args__ = (
+        db.UniqueConstraint(
+            'user_id', 'listing_key', name='uq_user_dismissed_theater_listing',
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    listing_key = db.Column(db.String(160), nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 

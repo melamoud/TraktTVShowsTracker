@@ -131,6 +131,11 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           <div class="meta">Not on Trakt, so Log and lists are unavailable for this title.</div>
           <div class="actions">
             <a class="btn btn-small" href="{{ url_for('catalog.search', q=row.title, type='movie', assign_isa=row.isa_id, assign_title=row.title) }}">Search</a>
+            <button class="btn btn-small" type="button"
+                    data-action="theater-dismiss"
+                    data-listing-key="{{ row.dismiss_key }}"
+                    data-title="{{ row.title|e }}"
+                    title="Remove this listing from In theaters. It has no Trakt movie.">Dismiss</button>
           </div>
         {% endif %}
         {% if m %}

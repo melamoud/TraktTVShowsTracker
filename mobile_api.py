@@ -724,6 +724,14 @@ def api_theaters_skip(media_type, trakt_id):
     return api_skip_theater(media_type, trakt_id)
 
 
+@mobile_api_bp.route('/theaters/dismiss', methods=['POST'])
+@login_required
+def api_theaters_dismiss():
+    """Drop an In theaters listing that has no Trakt movie."""
+    from routes.catalog_routes import api_dismiss_theater_listing
+    return api_dismiss_theater_listing()
+
+
 @mobile_api_bp.route('/preferences', methods=['GET'])
 @login_required
 def api_preferences():

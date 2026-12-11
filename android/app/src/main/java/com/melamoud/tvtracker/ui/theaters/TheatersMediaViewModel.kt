@@ -246,6 +246,14 @@ class TheatersMediaViewModel(
         }
     }
 
+    fun dismissListing(item: MediaItemDto) {
+        val key = item.dismissKey
+        if (key.isBlank()) return
+        viewModelScope.launch {
+            repo.dismissTheaterListing(key).onSuccess { reload() }
+        }
+    }
+
     fun skip(item: MediaItemDto) {
         viewModelScope.launch {
             repo.skipTheater(mediaType, item.traktId).onSuccess {
