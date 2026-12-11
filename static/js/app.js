@@ -55,11 +55,69 @@ async function apiGet(url) {
 let pageReloadPending = false;
 let pageLoadingKeyHandler = null;
 
+const SCROLL_KEEP_KEY = 'tvtracker-keep-scroll';
+
+function rememberScroll(anchor) {
+  /** Remember where the user was so the next load of this page does not jump to the top. */
+  let anchorId = '';
+  let anchorTop = 0;
+  const card = anchor && anchor.closest ? anchor.closest('[id^="alert-"]') : null;
+  if (card) {
+    anchorId = card.id;
+    anchorTop = card.getBoundingClientRect().top;
+  }
+  try {
+    sessionStorage.setItem(SCROLL_KEEP_KEY, JSON.stringify({
+      path: location.pathname,
+      y: window.scrollY || document.documentElement.scrollTop || 0,
+      anchorId: anchorId,
+      anchorTop: anchorTop,
+    }));
+  } catch (err) {}
+}
+
+function restoreRememberedScroll() {
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(SCROLL_KEEP_KEY) || 'null');
+  } catch (err) {
+    saved = null;
+  }
+  try { sessionStorage.removeItem(SCROLL_KEEP_KEY); } catch (err) {}
+  if (!saved || saved.path !== location.pathname) return;
+  const y = Number(saved.y) || 0;
+  const anchorTop = Number(saved.anchorTop) || 0;
+  function apply() {
+    const card = saved.anchorId ? document.getElementById(saved.anchorId) : null;
+    if (card) {
+      const delta = card.getBoundingClientRect().top - anchorTop;
+      if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+      return;
+    }
+    if (y > 0) window.scrollTo(0, y);
+  }
+  apply();
+  window.addEventListener('load', apply);
+  window.addEventListener('pageshow', apply);
+  requestAnimationFrame(apply);
+  setTimeout(apply, 50);
+  setTimeout(apply, 300);
+}
+
 function requestReload() {
   /** Mark a reload as pending so loading feedback is not cleared before the page unloads. */
   pageReloadPending = true;
+  rememberScroll(document.activeElement);
   location.reload();
 }
+
+document.addEventListener('submit', function (ev) {
+  const form = ev.target;
+  if (!form || String(form.method || '').toLowerCase() !== 'post') return;
+  rememberScroll(form);
+}, true);
+
+restoreRememberedScroll();
 
 function showPageLoading(message) {
   const overlay = document.getElementById('page-loading');

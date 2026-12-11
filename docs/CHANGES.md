@@ -1,5 +1,9 @@
 # Changes log
 
+## 2026-12-11 — Alerts stay where you were
+
+- **Ack**, **Dismiss**, **Restore**, **Pin**, and the other card actions keep your place in the list. The page no longer jumps back to the top
+
 ## 2026-12-11 — Dismiss an In theaters listing that is not on Trakt
 
 - **Dismiss** on a listing with no Trakt movie removes it from In theaters. A refresh does not bring it back
