@@ -20,6 +20,28 @@ csrf = CSRFProtect()
 login_manager = LoginManager()
 
 
+def _configure_sqlite(app):
+    """Let page writes wait on each other instead of failing with a lock.
+
+    A search downloads cast while another request saves providers. The default
+    SQLite timeout gives up in 5 seconds. WAL lets a reader and a writer run
+    together, and a 30 second wait covers the cast save.
+    """
+    uri = str(app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+    if not uri.startswith('sqlite'):
+        return
+    from sqlalchemy import event
+
+    with app.app_context():
+        @event.listens_for(db.engine, 'connect')
+        def _on_sqlite_connect(dbapi_conn, _record):
+            cursor = dbapi_conn.cursor()
+            cursor.execute('PRAGMA journal_mode=WAL')
+            cursor.execute('PRAGMA busy_timeout=30000')
+            cursor.execute('PRAGMA synchronous=NORMAL')
+            cursor.close()
+
+
 def create_app(config_object=Config):
     """Create and configure the Flask application."""
     app = Flask(__name__)
@@ -31,6 +53,7 @@ def create_app(config_object=Config):
     _configure_logging(app)
 
     db.init_app(app)
+    _configure_sqlite(app)
     csrf.init_app(app)
     login_manager.init_app(app)
     login_manager.login_view = 'auth.login'

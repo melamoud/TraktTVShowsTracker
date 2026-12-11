@@ -213,6 +213,9 @@ def ensure_cast_for_page(medias) -> None:
         pending.append((media.id, media.media_type, int(media.trakt_id)))
     if not pending:
         return
+    # The request already has a read transaction open. End it before the Trakt
+    # calls, or this page holds the SQLite lock for the whole download.
+    db.session.commit()
     app = current_app._get_current_object()
 
     def _load(job: tuple[int, str, int]):
@@ -245,6 +248,7 @@ def ensure_cast_for_page(medias) -> None:
             try:
                 sync_cast_for_media(row, payload=data or {})
             except Exception as exc:
+                db.session.rollback()
                 if getattr(exc, 'status_code', None) == 429 or '429' in str(exc):
                     logger.warning('Stopping page cast fetch (Trakt rate limit)')
                     break

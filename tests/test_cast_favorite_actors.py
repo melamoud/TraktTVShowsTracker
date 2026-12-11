@@ -414,3 +414,10 @@ def test_api_favorite_actor_unknown_person(app, client, user):
     resp = client.post('/api/favorite-actor/99999', json={'action': 'add'})
     assert resp.status_code == 400
     assert 'Unknown actor' in resp.get_json()['message']
+
+
+def test_sqlite_waits_when_the_database_is_busy(app):
+    """A second writer waits instead of failing after the default 5 seconds."""
+    with app.app_context():
+        timeout = db.session.execute(db.text('PRAGMA busy_timeout')).scalar()
+    assert int(timeout) >= 30000

@@ -62,6 +62,7 @@ class SearchViewModel(
     private var persistYear = false
     private var persistGenres = false
     private var persistCountries = false
+    private var searchGeneration = 0
 
     init {
         loadPrefs()
@@ -181,10 +182,11 @@ class SearchViewModel(
             _state.value = s0.copy(items = emptyList(), error = null, total = 0)
             return
         }
+        val generation = ++searchGeneration
         viewModelScope.launch {
             val s = _state.value
             _state.value = s.copy(loading = true, error = null, page = 1)
-            load(s.copy(page = 1))
+            load(s.copy(page = 1), generation = generation)
         }
     }
 
@@ -226,22 +228,24 @@ class SearchViewModel(
 
     fun setPage(page: Int) {
         if (!canSearch()) return
+        val generation = ++searchGeneration
         viewModelScope.launch {
             val s = _state.value.copy(page = page)
             _state.value = s.copy(loading = true, error = null)
-            load(s)
+            load(s, generation = generation)
         }
     }
 
     fun refreshFromTrakt() {
+        val generation = ++searchGeneration
         viewModelScope.launch {
             val s = _state.value
             _state.value = s.copy(loading = true, error = null)
-            load(s.copy(page = 1), refresh = true)
+            load(s.copy(page = 1), refresh = true, generation = generation)
         }
     }
 
-    private suspend fun load(s: SearchUiState, refresh: Boolean = false) {
+    private suspend fun load(s: SearchUiState, generation: Int, refresh: Boolean = false) {
         val result = repo.search(
             query = s.query.trim(),
             type = s.type,
@@ -257,6 +261,7 @@ class SearchViewModel(
             actorQ = s.actorName.takeIf { it.isNotBlank() },
             refresh = refresh,
         )
+        if (generation != searchGeneration) return
         _state.value = result.fold(
             onSuccess = {
                 s.copy(

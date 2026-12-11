@@ -1,5 +1,11 @@
 # Changes log
 
+## 2026-12-11 — Actor search keeps its filters and no longer locks the database
+
+- **Titles** on a favorite actor uses the same Search screen, including Shows or Movies if that is what you last chose
+- Search still downloads cast for the page, so favorite actors and the purple match stay. SQLite waits and uses a write-ahead log, so that download no longer blocks opening a title
+- Android **1.0.48**: **Titles** on a show’s cast opens Search. 1.0.47 stayed on the show and reloaded it
+
 ## 2026-12-10 — In theaters shows when the lists last refreshed
 
 - **In theaters** shows **Last refresh** and **Next refresh** under the page heading

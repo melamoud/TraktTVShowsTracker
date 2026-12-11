@@ -20,6 +20,8 @@ You can start an actor search from:
 - An actor’s name or **Titles** on a movie/show detail Cast list
 - An actor’s name or **Titles** under Preferences → Favorite actors
 
+Opening **Titles** keeps the **Movies** / **Shows** choice already set on Search.
+
 ### Filters (remembered)
 
 Defaults keep Search focused on new discoveries:

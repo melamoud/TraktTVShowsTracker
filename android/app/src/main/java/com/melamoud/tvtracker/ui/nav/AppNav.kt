@@ -117,10 +117,29 @@ fun AppNav(
     val onUnread = container::setAlertCounts
 
     fun goSearch() {
-        navController.navigate("search") {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+        // A show or progress page sits on top of a tab. The usual tab switch
+        // saves that stack and restores it, so Search comes back with the
+        // show still covering it and Titles looks like it did nothing.
+        fun popCovering() {
+            repeat(6) {
+                val route = navController.currentDestination?.route.orEmpty()
+                if (!route.startsWith("detail/") && !route.startsWith("progress/")) return
+                if (!navController.popBackStack()) return
+            }
+        }
+        popCovering()
+        if (navController.currentDestination?.route != "search") {
+            navController.navigate("search") {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+            popCovering()
+        }
+        if (navController.currentDestination?.route != "search") {
+            navController.navigate("search") {
+                launchSingleTop = true
+            }
         }
     }
     fun openDetail(mediaType: String, traktId: Int) {
