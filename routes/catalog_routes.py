@@ -945,6 +945,8 @@ def _in_theaters_page_data() -> dict:
         'notice': data.get('notice') or '',
         'zip_code': data.get('zip') or '',
         'radius': data.get('radius') or 6,
+        'refreshed_label': data.get('refreshed_label') or '',
+        'next_refresh_label': data.get('next_refresh_label') or '',
         'rows': rows,
         'page': page,
         'pages': pages,

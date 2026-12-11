@@ -295,21 +295,111 @@ def _replace_cached_movies(key: str, movies: list[dict]) -> None:
     db.session.commit()
 
 
-def _save_cache(key: str, movies: list[dict], coverage_from, coverage_through) -> None:
+def _save_cache(key: str, movies: list[dict], coverage_from, coverage_through, fetched_at=None) -> None:
     blob = json.dumps({
         'coverage_from': coverage_from.isoformat(),
         'coverage_through': coverage_through.isoformat(),
         'movies': movies,
     })
+    when = fetched_at or datetime.utcnow()
     row = ShowtimesCache.query.filter_by(cache_key=key).first()
     if row is None:
         db.session.add(ShowtimesCache(
-            cache_key=key, payload_json=blob, fetched_at=datetime.utcnow(),
+            cache_key=key, payload_json=blob, fetched_at=when,
         ))
     else:
         row.payload_json = blob
-        row.fetched_at = datetime.utcnow()
+        row.fetched_at = when
     db.session.commit()
+
+
+def _fetched_at(key: str):
+    row = ShowtimesCache.query.filter_by(cache_key=key).first()
+    return row.fetched_at if row is not None else None
+
+
+# Avoids downloading both feeds again on every page view after one of them fails.
+_joint_attempts: dict[str, datetime] = {}
+
+
+def _note_joint_attempt(zip_code: str) -> None:
+    _joint_attempts[zip_code] = datetime.utcnow()
+
+
+def _recent_joint_attempt(zip_code: str) -> bool:
+    at = _joint_attempts.get(zip_code)
+    return at is not None and datetime.utcnow() - at < timedelta(hours=1)
+
+
+def _joint_refresh_due(
+    force: bool,
+    cinema_at,
+    amc_at,
+    cinema_on: bool,
+    amc_on: bool,
+    *,
+    recent: bool,
+) -> bool:
+    """True when the free feed and AMC should download on this visit.
+
+    They share one clock. A visit refreshes both when the user asks, when the
+    older list is past 4 days, or when the two lists were saved apart.
+    """
+    if force:
+        return True
+    stamps = []
+    if cinema_on:
+        if cinema_at is None:
+            return True
+        stamps.append(cinema_at)
+    if amc_on:
+        if amc_at is None:
+            return True
+        stamps.append(amc_at)
+    if not stamps:
+        return False
+    if not _cache_is_fresh(min(stamps)):
+        return True
+    if len(stamps) == 2 and abs(stamps[0] - stamps[1]) > timedelta(minutes=2):
+        return not recent
+    return False
+
+
+def _format_refresh_at(when: datetime) -> str:
+    from services.local_time import to_local
+    local = to_local(when)
+    clock = local.strftime('%I:%M %p').lstrip('0')
+    return f"{local.strftime('%A, %B')} {local.day}, {local.year} at {clock}"
+
+
+def _refresh_labels(zip_code: str, radius_value) -> dict:
+    """Last time both lists were current, and when the next shared refresh is."""
+    stamps = []
+    cinema_at = _fetched_at(_cache_key(zip_code, clamp_radius(radius_value)))
+    if cinema_at is not None and api_key():
+        stamps.append(cinema_at)
+    if _amc_enabled():
+        amc_at = _fetched_at(f'amc:{zip_code}:{preferred_radius(radius_value)}')
+        if amc_at is not None:
+            stamps.append(amc_at)
+    if not stamps and cinema_at is not None:
+        stamps.append(cinema_at)
+    if not stamps:
+        return {'refreshed_label': '', 'next_refresh_label': ''}
+    last = min(stamps)
+    nxt = last + timedelta(days=CACHE_DAYS)
+    return {
+        'refreshed_label': _format_refresh_at(last),
+        'next_refresh_label': _format_refresh_at(nxt),
+    }
+
+
+def _amc_enabled() -> bool:
+    try:
+        from services.amc_showtimes import amc_key
+        return bool(amc_key())
+    except Exception:
+        return False
 
 
 def _drop_before(movies: list[dict], today) -> list[dict]:
@@ -554,7 +644,7 @@ def apply_showtimes_prefs(prefs, zip_raw, radius_raw) -> str | None:
     return None
 
 
-def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
+def _load_cinema_theaters(user, prefs, *, force: bool = False, stamp: datetime | None = None) -> dict:
     """
     Return ``{notice, zip, radius, movies}`` for this user's zip.
 
@@ -604,8 +694,8 @@ def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
         return result
     fetch = _missing_range(today, cov_through)
     if fetch is None:
-        if row is not None and not fresh:
-            row.fetched_at = datetime.utcnow()
+        if row is not None and (stamp is not None or not fresh):
+            row.fetched_at = stamp or datetime.utcnow()
             db.session.commit()
         result['movies'] = _drop_before(movies, today)
         return result
@@ -617,7 +707,7 @@ def _load_cinema_theaters(user, prefs, *, force: bool = False) -> dict:
             merged = _drop_before(fresh_movies, today)
         else:
             merged = _drop_before(_merge_movies(movies, fresh_movies), today)
-        _save_cache(key, merged, need_from, need_through)
+        _save_cache(key, merged, need_from, need_through, fetched_at=stamp)
         try:
             from services.catalog_badges import invalidate_catalog_badges
             if user is not None and getattr(user, 'id', None) is not None:
@@ -727,11 +817,37 @@ def cached_theater_movies(zip_code: str, radius_value) -> list[dict]:
 
 
 def load_in_theaters(user, prefs, *, force: bool = False) -> dict:
-    """Cinema showtimes, with AMC theaters added out to the saved radius."""
-    result = _load_cinema_theaters(user, prefs, force=force)
-    result['radius'] = preferred_radius(getattr(prefs, 'showtimes_radius_miles', None))
-    if not current_app.config.get('TESTING'):
+    """Cinema showtimes, with AMC theaters added out to the saved radius.
+
+    The free feed and AMC share one refresh. When either list is due, both
+    update and keep the same timestamp.
+    """
+    testing = bool(current_app.config.get('TESTING'))
+    zip_code = (getattr(prefs, 'showtimes_zip', None) or '').strip()
+    radius_value = getattr(prefs, 'showtimes_radius_miles', None)
+    due = False
+    stamp = None
+    if zip_code and not testing and (api_key() or _amc_enabled()):
+        due = _joint_refresh_due(
+            force,
+            _fetched_at(_cache_key(zip_code, clamp_radius(radius_value))),
+            _fetched_at(f'amc:{zip_code}:{preferred_radius(radius_value)}'),
+            bool(api_key()),
+            _amc_enabled(),
+            recent=_recent_joint_attempt(zip_code),
+        )
+        if due:
+            stamp = datetime.utcnow()
+            _note_joint_attempt(zip_code)
+    result = _load_cinema_theaters(user, prefs, force=bool(force or due), stamp=stamp)
+    result['radius'] = preferred_radius(radius_value)
+    if not testing:
         from services.amc_showtimes import merge_amc
-        result = merge_amc(result, user, prefs, force=force)
+        result = merge_amc(result, user, prefs, force=bool(force or due), stamp=stamp)
     apply_listing_links(result.get('movies') or [])
+    if zip_code:
+        result.update(_refresh_labels(zip_code, radius_value))
+    else:
+        result['refreshed_label'] = ''
+        result['next_refresh_label'] = ''
     return result

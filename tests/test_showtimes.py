@@ -1,7 +1,8 @@
 """Nearby theater listings: grouping, and the page using a saved snapshot."""
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from models import CachedMedia, ShowtimesCache, User, UserPreference, db
 from services.amc_showtimes import (
@@ -408,6 +409,8 @@ def test_theaters_page_uses_saved_snapshot_and_trakt_card(app, client, user):
     assert 'data-action="theater-skip"' in html
     assert 'title="Matches / new"' in html
     assert '>1/1</span>' in html
+    assert 'Last refresh' in html
+    assert 'Next refresh' in html
 
 
 def test_title_without_a_year_matches_the_one_saved_film(app, user):
@@ -470,6 +473,48 @@ def test_title_without_a_year_uses_the_one_trakt_hit(app, user):
             _title_match(account, movies)
     assert movies[0]['trakt_id'] == 1638
     assert movies[0]['year'] == 1988
+
+
+def test_both_feeds_refresh_together_when_their_saved_times_differ(app, user):
+    from services.showtimes import _joint_attempts, load_in_theaters
+
+    _joint_attempts.clear()
+    now = datetime.utcnow()
+    today = now.date()
+    covered = json.dumps({
+        'coverage_from': today.isoformat(),
+        'coverage_through': (today + timedelta(days=6)).isoformat(),
+        'movies': [],
+    })
+    with app.app_context():
+        account = db.session.get(User, user)
+        prefs = UserPreference.query.filter_by(user_id=user).one()
+        prefs.showtimes_zip = '02465'
+        prefs.showtimes_radius_miles = 15
+        prefs.showtimes_lat = 42.35
+        prefs.showtimes_lng = -71.23
+        db.session.add(ShowtimesCache(
+            cache_key='02465:6', payload_json=covered,
+            fetched_at=now - timedelta(days=3),
+        ))
+        db.session.add(ShowtimesCache(
+            cache_key='amc:02465:15', payload_json=covered, fetched_at=now,
+        ))
+        db.session.commit()
+        app.config['TESTING'] = False
+        app.config['CINEMA_API_KEY'] = 'cinema-key'
+        app.config['AMC_API_KEY'] = 'amc-key'
+        with patch('services.showtimes._fetch_pages') as cinema_fetch, \
+             patch('services.amc_showtimes.fetch_amc_movies', return_value=[]) as amc_fetch:
+            result = load_in_theaters(account, prefs)
+        cinema_fetch.assert_not_called()
+        amc_fetch.assert_called_once()
+        cinema_at = ShowtimesCache.query.filter_by(cache_key='02465:6').one().fetched_at
+        amc_at = ShowtimesCache.query.filter_by(cache_key='amc:02465:15').one().fetched_at
+        assert abs((cinema_at - amc_at).total_seconds()) < 2
+        assert ' at ' in result['refreshed_label']
+        assert ' at ' in result['next_refresh_label']
+    _joint_attempts.clear()
 
 
 def test_assigned_trakt_id_sticks_on_the_listing(app, user):

@@ -672,7 +672,7 @@ def fetch_amc_movies(lat: float, lng: float, radius: int, start, end, user) -> l
     return movies
 
 
-def merge_amc(result: dict, user, prefs, *, force: bool = False) -> dict:
+def merge_amc(result: dict, user, prefs, *, force: bool = False, stamp: datetime | None = None) -> dict:
     """Add the saved or freshly downloaded AMC list onto a cinema result."""
     zip_code = (result.get('zip') or '').strip()
     if not zip_code:
@@ -702,7 +702,7 @@ def merge_amc(result: dict, user, prefs, *, force: bool = False) -> dict:
     try:
         fresh_movies = fetch_amc_movies(float(lat), float(lng), radius, start, end, user)
         kept = _drop_before(fresh_movies, today)
-        _save_cache(key, kept, start, end)
+        _save_cache(key, kept, start, end, fetched_at=stamp)
         result['movies'] = _merge_movies(result.get('movies') or [], kept)
         try:
             from services.catalog_badges import invalidate_catalog_badges

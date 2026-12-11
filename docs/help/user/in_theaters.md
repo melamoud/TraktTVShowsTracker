@@ -17,6 +17,6 @@ The nav badge is **matches / new** (for example `3/12`): purple preference match
 
 Each theater line shows distance, a **Theater** link, a **Maps** link, and the days and start times. A time is a link when the listing has a ticket page.
 
-The page reuses a saved list for **4 days**. The next download asks only for days that are not already saved, and the list still covers **7 days**. **Refresh** does the same: it fills in new days and does not download a day again.
+The page shows **Last refresh** and **Next refresh**. The free feed and AMC update together, then the saved list is reused for **4 days**. The next download asks only for days that are not already saved, and the list still covers **7 days**. **Refresh** updates both lists at that same time.
 
 Set the zip and radius under **Preferences**. If the page asks for a key, an admin creates a free account at [api-cinema.com](https://api-cinema.com/en/signup) and puts the key in `.env` as `CINEMA_API_KEY`. That plan is €0. AMC listings need a separate vendor key from [developers.amctheatres.com](https://developers.amctheatres.com/), saved as `AMC_API_KEY`. AMC has to approve that key before those theaters appear.

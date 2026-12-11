@@ -1,5 +1,10 @@
 # Changes log
 
+## 2026-12-10 — In theaters shows when the lists last refreshed
+
+- **In theaters** shows **Last refresh** and **Next refresh** under the page heading
+- The free theater feed and AMC update on that same clock. **Refresh** updates both together
+
 ## 2026-12-09 — Print a full filtered list to PDF
 
 - **Print / PDF** on My movies, My shows, and Alerts opens every title for the current filters, across all pages, as the same cards
