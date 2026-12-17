@@ -3,9 +3,10 @@ Nearby movie showtimes from the free API Cinéma plan.
 
 Trakt and TMDB do not know which theater is playing a film, or at what time.
 This module geocodes a user's zip, asks that API for showtimes inside a mile
-radius, and keeps a local snapshot for 4 days. A later download asks only for
-days that are not already saved. The free plan allows 100 requests a week and
-a radius of 10 km (about 6 miles).
+radius, and keeps a local snapshot for 4 days. The nav-cache job downloads a
+new snapshot when those 4 days are up. A later download asks only for days
+that are not already saved, and the list still covers 7 days. The free plan
+allows 100 requests a week and a radius of 10 km (about 6 miles).
 """
 
 from __future__ import annotations
@@ -859,6 +860,48 @@ def cached_theater_movies(zip_code: str, radius_value) -> list[dict]:
         movies = amc or cinema
     apply_listing_links(movies)
     return movies
+
+
+def refresh_due_theaters() -> int:
+    """Download showtimes for accounts whose saved list is already 4 days old.
+
+    The nav-cache job calls this. Opening the page still downloads if that
+    job has not run. Days already saved are not requested again.
+    """
+    if current_app.config.get('TESTING'):
+        return 0
+    from models import User
+
+    refreshed = 0
+    users = User.query.filter_by(theaters_enabled=True, is_active_account=True).all()
+    for user in users:
+        prefs = user.preferences
+        zip_code = (getattr(prefs, 'showtimes_zip', None) or '').strip()
+        if not zip_code:
+            continue
+        radius_value = getattr(prefs, 'showtimes_radius_miles', None)
+        due = _joint_refresh_due(
+            False,
+            _fetched_at(_cache_key(zip_code, clamp_radius(radius_value))),
+            _fetched_at(f'amc:{zip_code}:{preferred_radius(radius_value)}'),
+            bool(api_key()),
+            _amc_enabled(),
+            recent=_recent_joint_attempt(zip_code),
+        )
+        if not due:
+            continue
+        logger.info(
+            'In theaters refresh user=%s zip=%s reason=scheduler',
+            getattr(user, 'username', None) or user.id,
+            zip_code,
+        )
+        try:
+            load_in_theaters(user, prefs)
+            refreshed += 1
+        except Exception:
+            logger.exception('In theaters refresh failed for %s', zip_code)
+            db.session.rollback()
+    return refreshed
 
 
 def load_in_theaters(user, prefs, *, force: bool = False) -> dict:

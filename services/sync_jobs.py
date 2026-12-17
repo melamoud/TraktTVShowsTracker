@@ -2012,6 +2012,12 @@ def _refresh_navigation_caches() -> None:
         except Exception as exc:
             logger.warning('Screen cache warm failed for user %s: %s', user.id, exc)
             db.session.rollback()
+    try:
+        from services.showtimes import refresh_due_theaters
+        refresh_due_theaters()
+    except Exception:
+        logger.exception('In theaters refresh failed')
+        db.session.rollback()
     invalidate_catalog_badges()
 
 

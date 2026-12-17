@@ -585,3 +585,79 @@ def test_unmatched_listing_stays_gone_after_dismiss(app, client, user):
     assert 'Kept Listing' in html
     blank = client.post('/api/theaters/dismiss', json={'listing_key': '   '})
     assert blank.status_code == 400
+
+
+def test_background_refresh_downloads_when_the_saved_list_is_4_days_old(app, user):
+    from services.showtimes import _joint_attempts, refresh_due_theaters
+
+    _joint_attempts.clear()
+    now = datetime.utcnow()
+    today = now.date()
+    covered = json.dumps({
+        'coverage_from': (today - timedelta(days=5)).isoformat(),
+        'coverage_through': today.isoformat(),
+        'movies': [],
+    })
+    with app.app_context():
+        account = db.session.get(User, user)
+        account.theaters_enabled = True
+        account.is_active_account = True
+        prefs = UserPreference.query.filter_by(user_id=user).one()
+        prefs.showtimes_zip = '02465'
+        prefs.showtimes_radius_miles = 15
+        prefs.showtimes_lat = 42.35
+        prefs.showtimes_lng = -71.23
+        db.session.add(ShowtimesCache(
+            cache_key='02465:6', payload_json=covered,
+            fetched_at=now - timedelta(days=5),
+        ))
+        db.session.add(ShowtimesCache(
+            cache_key='amc:02465:15', payload_json=covered,
+            fetched_at=now - timedelta(days=5),
+        ))
+        db.session.commit()
+        app.config['TESTING'] = False
+        app.config['CINEMA_API_KEY'] = 'cinema-key'
+        app.config['AMC_API_KEY'] = 'amc-key'
+        with patch('services.showtimes._fetch_pages', return_value={'data': []}) as cinema_fetch, \
+             patch('services.amc_showtimes.fetch_amc_movies', return_value=[]):
+            assert refresh_due_theaters() == 1
+        cinema_fetch.assert_called_once()
+        fetched = ShowtimesCache.query.filter_by(cache_key='02465:6').one().fetched_at
+        assert fetched > now - timedelta(minutes=1)
+    _joint_attempts.clear()
+
+
+def test_background_refresh_leaves_a_fresh_list_alone(app, user):
+    from services.showtimes import _joint_attempts, refresh_due_theaters
+
+    _joint_attempts.clear()
+    now = datetime.utcnow()
+    today = now.date()
+    covered = json.dumps({
+        'coverage_from': today.isoformat(),
+        'coverage_through': (today + timedelta(days=6)).isoformat(),
+        'movies': [],
+    })
+    with app.app_context():
+        account = db.session.get(User, user)
+        account.theaters_enabled = True
+        prefs = UserPreference.query.filter_by(user_id=user).one()
+        prefs.showtimes_zip = '02465'
+        prefs.showtimes_radius_miles = 15
+        db.session.add(ShowtimesCache(
+            cache_key='02465:6', payload_json=covered, fetched_at=now,
+        ))
+        db.session.add(ShowtimesCache(
+            cache_key='amc:02465:15', payload_json=covered, fetched_at=now,
+        ))
+        db.session.commit()
+        app.config['TESTING'] = False
+        app.config['CINEMA_API_KEY'] = 'cinema-key'
+        app.config['AMC_API_KEY'] = 'amc-key'
+        with patch('services.showtimes._fetch_pages') as cinema_fetch, \
+             patch('services.amc_showtimes.fetch_amc_movies') as amc_fetch:
+            assert refresh_due_theaters() == 0
+        cinema_fetch.assert_not_called()
+        amc_fetch.assert_not_called()
+    _joint_attempts.clear()

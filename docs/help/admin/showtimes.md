@@ -23,4 +23,4 @@ The free plan is €0: 100 requests a week, personal use. Restart the server (`s
 
 AMC theaters use a second key, from [developers.amctheatres.com](https://developers.amctheatres.com/). AMC has to approve it. Put it in `.env` as `AMC_API_KEY` and restart. Until that key is set, the page says AMC is not loaded.
 
-The first open of **In theaters** downloads the next 7 days and matches films to Trakt by TMDB id, so lists, watched, and favorite actors work. The page shows **Last refresh** and **Next refresh**. The free feed and AMC update together, then that copy is reused for 4 days. The next download asks only for days that are not already saved. **Refresh** updates both lists at that same time.
+The first download covers the next 7 days and matches films to Trakt by TMDB id, so lists, watched, and favorite actors work. The page shows **Last refresh** and **Next refresh**. The saved list refreshes on its own every 4 days, on the same background pass as the other nav lists (about every 2 hours). That pass downloads when the 4 days are up. Days already saved are not requested again. The free feed and AMC update together. **Refresh** updates both lists immediately.

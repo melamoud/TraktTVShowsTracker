@@ -1,5 +1,10 @@
 # Changes log
 
+## 2026-12-16 — In theaters refreshes on its own every 4 days
+
+- The saved list downloads in the background when it is **4 days** old, on the same pass as the other nav lists (about every 2 hours). The badge can change before you open the page
+- The download still covers the next **7 days** and skips days already saved
+
 ## 2026-12-11 — Alerts stay where you were
 
 - **Ack**, **Dismiss**, **Restore**, **Pin**, and the other card actions keep your place in the list. The page no longer jumps back to the top
