@@ -513,6 +513,15 @@ def _ensure_schema(app):
                     for stmt in sc_alters:
                         conn.execute(text(stmt))
                 app.logger.info('Added scheduler_config cache / timezone columns')
+        if 'review_markers' in tables:
+            mcols = {c['name'] for c in insp.get_columns('review_markers')}
+            if 'include_self' not in mcols:
+                with db.engine.begin() as conn:
+                    conn.execute(text(
+                        'ALTER TABLE review_markers ADD COLUMN include_self '
+                        'BOOLEAN DEFAULT 0 NOT NULL'
+                    ))
+                app.logger.info('Added review_markers.include_self')
     except Exception as exc:
         app.logger.warning('Schema ensure failed: %s', exc)
 

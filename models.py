@@ -384,6 +384,8 @@ class ReviewMarker(db.Model):
     trakt_id = db.Column(db.Integer, nullable=False)
     trakt_listed_at = db.Column(db.DateTime, nullable=False)
     title = db.Column(db.String(400))
+    # Caught up reviews this title too. "Reviewed older than this" leaves it.
+    include_self = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
@@ -392,7 +394,8 @@ class UserDismissedTitle(db.Model):
     A title Latest should keep hidden for this user even after Trakt re-lists it.
 
     reason='not_interested': hidden from Trakt recommendations (mirrors Trakt).
-    reason='reviewed': was at/below the review marker when the user set it.
+    reason='reviewed': was below the review marker when the user set it.
+    Caught up also stores the marker title itself.
     reason='recs_skipped': removed from this app's Recommended list only.
     """
 

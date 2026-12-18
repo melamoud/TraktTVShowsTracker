@@ -1,5 +1,10 @@
 # Changes log
 
+## 2026-12-17 — Reviewed older than this leaves that title
+
+- **Reviewed older than this** on Latest movies and Latest shows hides the rows below the one you clicked. That title stays on the list and in the badge
+- **Caught up as of now** still reviews the newest title too
+
 ## 2026-12-16 — In theaters refreshes on its own every 4 days
 
 - The saved list downloads in the background when it is **4 days** old, on the same pass as the other nav lists (about every 2 hours). The badge can change before you open the page

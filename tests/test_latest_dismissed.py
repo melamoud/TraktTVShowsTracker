@@ -46,14 +46,14 @@ def test_reviewed_title_stays_hidden_after_trakt_edit(app, client, user):
     resp = client.post('/api/review-marker/movie/3002')
     assert resp.get_json()['success'] is True
     with app.app_context():
-        assert dismissed_ids(user, 'movie', REVIEWED) == {3001, 3002}
+        assert dismissed_ids(user, 'movie', REVIEWED) == {3001}
         bumped = CachedMedia.query.filter_by(media_type='movie', trakt_id=3001).one()
         bumped.trakt_listed_at = BASE + timedelta(minutes=10)
         db.session.commit()
     with app.test_request_context('/latest/movies'):
         login_user(db.session.get(User, user))
         rows, _stats = _latest_visible_rows('movie', False, False, False)
-        assert _visible_ids(rows) == {3003}
+        assert _visible_ids(rows) == {3002, 3003}
 
 
 def test_clear_marker_forgets_reviewed_titles(app, client, user):

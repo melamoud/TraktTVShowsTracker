@@ -1,4 +1,4 @@
-"""Review marker classes in rendered Latest HTML include the clicked row."""
+"""Review marker classes in rendered Latest HTML leave the clicked row."""
 
 from datetime import datetime
 from unittest.mock import patch
@@ -11,7 +11,7 @@ from tests.conftest import login_client
 
 
 def test_latest_movies_dims_marker_row_in_html(app, client, user):
-    """Clicked marker row and the next row both get the dimmed class."""
+    """The clicked row stays. The next row is dimmed."""
     with app.app_context():
         ts = datetime(2026, 8, 2, 12, 0, 0)
         db.session.add_all([
@@ -60,7 +60,7 @@ def test_latest_movies_dims_marker_row_in_html(app, client, user):
     assert 'Above Marker' in rows_html[0]
     assert 'dimmed' not in rows_html[0].split('>', 1)[0]
     assert 'Clicked Marker' in rows_html[1]
-    assert 'dimmed' in rows_html[1].split('>', 1)[0]
+    assert 'dimmed' not in rows_html[1].split('>', 1)[0]
     assert 'marker-line' in rows_html[1].split('>', 1)[0]
     assert 'Below Marker' in rows_html[2]
     assert 'dimmed' in rows_html[2].split('>', 1)[0]
@@ -148,9 +148,9 @@ def test_latest_cutoff_keeps_newer_rows_and_other_filters(app, client, user):
     assert hidden_stats['after_year'] == 5
     hidden_titles = {r['media'].title for r in hidden if not r['older_than_marker']}
     shown_titles = {r['media'].title for r in shown}
-    assert hidden_titles == {'Newer', 'Same Time Above'}
+    assert hidden_titles == {'Newer', 'Same Time Above', 'Clicked Marker'}
     flagged = {r['media'].title for r in hidden if r['older_than_marker']}
-    assert flagged == {'Clicked Marker', 'Same Time Below'}
+    assert flagged == {'Same Time Below'}
     assert 'Older Than Marker' in shown_titles
     assert 'Same Time Below' in shown_titles
     assert 'Clicked Marker' in shown_titles
@@ -165,7 +165,7 @@ def test_latest_cutoff_keeps_newer_rows_and_other_filters(app, client, user):
         ).get_data(as_text=True)
     assert 'data-title="Older Than Marker"' not in page
     assert 'data-title="Same Time Below"' not in page
-    assert 'data-title="Clicked Marker"' not in page
+    assert 'data-title="Clicked Marker"' in page
     assert 'data-title="Newer"' in page
     assert 'data-title="Same Time Above"' in page
     assert 'data-title="Older Than Marker"' in reviewed

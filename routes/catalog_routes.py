@@ -463,10 +463,10 @@ def _decorate(media_type: str, items: list[CachedMedia]) -> list[dict]:
 
 def _apply_marker_to_visible_rows(rows: list[dict], media_type: str) -> None:
     """
-    Dim the marker row and every row below it in the *visible* list order.
+    Mark every row below the marker in the *visible* list order.
 
-    Uses list position (not timestamp math) so hide-watched / ties cannot
-    shift the boundary to the wrong title.
+    The clicked title stays. Caught up also marks that title. List position
+    (not timestamp math) keeps hide-watched and ties from moving the boundary.
     """
     marker = _marker(media_type)
     if not marker or not rows:
@@ -480,10 +480,12 @@ def _apply_marker_to_visible_rows(rows: list[dict], media_type: str) -> None:
     if marker_index is None:
         # Marker title not in this visible feed (e.g. filtered out) — leave undimmed.
         return
+    include_self = bool(getattr(marker, 'include_self', False))
     for i, row in enumerate(rows):
-        # Include the clicked marker row and every row below it.
+        # Older rows sit below the marker. The clicked title stays unless
+        # this marker is Caught up, which reviews that title too.
         row['is_marker'] = (i == marker_index)
-        row['older_than_marker'] = (i >= marker_index)
+        row['older_than_marker'] = i > marker_index or (include_self and i == marker_index)
 
 
 def _live_list_filter() -> bool:
@@ -1347,9 +1349,15 @@ def _latest_visible_rows(
         # Reviewed before Trakt re-listed it above the marker: still reviewed.
         from services.dismissed_titles import REVIEWED, dismissed_ids
         reviewed = dismissed_ids(current_user.id, media_type, REVIEWED)
+        marker_row = _marker(media_type)
+        keep_marker = (
+            marker_row is not None and not bool(getattr(marker_row, 'include_self', False))
+        )
+        marker_tid = int(marker_row.trakt_id) if keep_marker else None
         if reviewed:
             for r in rows_all:
-                if int(r['media'].trakt_id) in reviewed:
+                tid = int(r['media'].trakt_id)
+                if tid in reviewed and tid != marker_tid:
                     r['older_than_marker'] = True
     stats = {
         'cached_total': cached_total,
@@ -2259,16 +2267,21 @@ def api_review_marker(media_type, trakt_id):
         return jsonify({'success': False, 'message': 'Missing Trakt listed date'}), 400
     marker = ReviewMarker.query.filter_by(user_id=current_user.id, media_type=media_type).first()
     if not marker:
-        marker = ReviewMarker(user_id=current_user.id, media_type=media_type, trakt_id=trakt_id,
-                              trakt_listed_at=media.trakt_listed_at, title=media.title)
+        marker = ReviewMarker(
+            user_id=current_user.id, media_type=media_type, trakt_id=trakt_id,
+            trakt_listed_at=media.trakt_listed_at, title=media.title,
+            include_self=False,
+        )
         db.session.add(marker)
     else:
         marker.trakt_id = trakt_id
         marker.trakt_listed_at = media.trakt_listed_at
         marker.title = media.title
+        marker.include_self = False
         marker.created_at = datetime.utcnow()
-    from services.dismissed_titles import record_reviewed_through
+    from services.dismissed_titles import forget_reviewed_title, record_reviewed_through
     record_reviewed_through(current_user.id, media_type, media)
+    forget_reviewed_title(current_user.id, media_type, trakt_id)
     db.session.commit()
     _invalidate_catalog_badges()
     return jsonify({'success': True, 'title': media.title, 'listed_at': media.trakt_listed_at.isoformat()})
@@ -2321,15 +2334,17 @@ def api_review_marker_caught_up(media_type):
                 trakt_id=newest.trakt_id,
                 trakt_listed_at=newest.trakt_listed_at,
                 title=newest.title,
+                include_self=True,
             )
             db.session.add(marker)
         else:
             marker.trakt_id = newest.trakt_id
             marker.trakt_listed_at = newest.trakt_listed_at
             marker.title = newest.title
+            marker.include_self = True
             marker.created_at = datetime.utcnow()
         from services.dismissed_titles import record_reviewed_through
-        record_reviewed_through(current_user.id, mt, newest)
+        record_reviewed_through(current_user.id, mt, newest, include_self=True)
         results[mt] = {'title': newest.title, 'trakt_id': newest.trakt_id}
     db.session.commit()
     _invalidate_catalog_badges()

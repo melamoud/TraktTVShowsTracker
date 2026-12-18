@@ -206,11 +206,16 @@ def _count_latest(user: User, media_type: str) -> dict[str, int | str] | None:
             (i for i, m in enumerate(remaining) if int(m.trakt_id) == marker_id),
             None,
         )
-        # Same-timestamp rows at/under the marker are dropped here.
-        # If the marker title itself was filtered out, those ties stay.
+        # Rows below the marker are reviewed. The marker title stays unless
+        # this marker is Caught up. If the marker title was filtered out, ties stay.
+        include_self = bool(getattr(marker, 'include_self', False))
         if marker_index is not None:
-            remaining = remaining[:marker_index]
+            end = marker_index if include_self else marker_index + 1
+            remaining = remaining[:end]
     reviewed = dismissed_ids(user.id, media_type, REVIEWED)
+    if reviewed and marker is not None and not bool(getattr(marker, 'include_self', False)):
+        reviewed = set(reviewed)
+        reviewed.discard(int(marker.trakt_id))
     if reviewed:
         remaining = [m for m in remaining if int(m.trakt_id) not in reviewed]
 

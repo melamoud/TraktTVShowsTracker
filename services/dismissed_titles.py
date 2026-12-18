@@ -6,7 +6,8 @@ timestamp and lifts it above the review marker. Per-user memories survive
 that bump:
 
 - ``not_interested``: the user's Trakt hidden recommendations
-- ``reviewed``: every feed title at/below the marker when the marker was set
+- ``reviewed``: every feed title below the marker when the marker was set.
+  Caught up also stores the marker title itself.
 """
 
 from __future__ import annotations
@@ -127,18 +128,22 @@ def record_reviewed_through(
     media_type: str,
     marker_media: CachedMedia,
     listed_at: datetime | None = None,
+    *,
+    include_self: bool = False,
 ) -> int:
     """
-    Remember every Latest feed title at or below ``marker_media`` as reviewed.
+    Remember every Latest feed title below ``marker_media`` as reviewed.
 
     Feed order is ``trakt_listed_at`` desc, then ``id`` desc, so ties at the
-    marker timestamp count as reviewed only when they sort at/below it.
+    marker timestamp count as reviewed only when they sort below it.
+    ``include_self`` also remembers the marker title (Caught up).
     ``listed_at`` overrides the title's current timestamp (a stored marker time).
     Returns the number of newly remembered titles.
     """
     listed_at = listed_at or marker_media.trakt_listed_at
     if listed_at is None:
         return 0
+    same_time = CachedMedia.id <= marker_media.id if include_self else CachedMedia.id < marker_media.id
     already = select(UserDismissedTitle.trakt_id).where(
         UserDismissedTitle.user_id == user_id,
         UserDismissedTitle.media_type == media_type,
@@ -159,7 +164,7 @@ def record_reviewed_through(
                 CachedMedia.trakt_listed_at < listed_at,
                 and_(
                     CachedMedia.trakt_listed_at == listed_at,
-                    CachedMedia.id <= marker_media.id,
+                    same_time,
                 ),
             ),
             CachedMedia.trakt_id.not_in(already),
@@ -176,4 +181,12 @@ def forget_reviewed(user_id: int, media_type: str) -> None:
     """Clear marker → start over: reviewed titles may show again."""
     UserDismissedTitle.query.filter_by(
         user_id=user_id, media_type=media_type, reason=REVIEWED,
+    ).delete(synchronize_session=False)
+
+
+def forget_reviewed_title(user_id: int, media_type: str, trakt_id: int) -> None:
+    """The marker title stays on the list. A previous pass may have stored it."""
+    UserDismissedTitle.query.filter_by(
+        user_id=user_id, media_type=media_type,
+        trakt_id=int(trakt_id), reason=REVIEWED,
     ).delete(synchronize_session=False)

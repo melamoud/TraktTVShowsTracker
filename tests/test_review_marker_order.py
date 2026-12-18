@@ -1,4 +1,4 @@
-"""Review marker dimming follows visible list position (includes clicked row)."""
+"""Review marker dimming follows visible list position and leaves the clicked row."""
 
 from datetime import datetime
 
@@ -15,7 +15,7 @@ class _M:
 
 
 def test_marker_dims_from_clicked_row_down(app, user):
-    """Rows at/after the marker index are dimmed; rows above are not."""
+    """Rows below the marker are reviewed. The clicked row stays."""
     with app.app_context():
         db.session.add(ReviewMarker(
             user_id=user, media_type='movie', trakt_id=20,
@@ -36,7 +36,7 @@ def test_marker_dims_from_clicked_row_down(app, user):
 
         assert rows[0]['older_than_marker'] is False
         assert rows[0]['is_marker'] is False
-        assert rows[1]['older_than_marker'] is True
+        assert rows[1]['older_than_marker'] is False
         assert rows[1]['is_marker'] is True
         assert rows[2]['older_than_marker'] is True
         assert rows[2]['is_marker'] is False

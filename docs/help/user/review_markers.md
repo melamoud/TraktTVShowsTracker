@@ -4,13 +4,13 @@ Each catalog page (movies / shows) has **one** marker:
 
 > “I reviewed everything older than this title.”
 
-The marker uses the title’s **Trakt listing/update time**, not the theatrical release date. Rows at or older than the marker are **dimmed** so you can focus on newer items (you can still page into dimmed history).
+The marker uses the title’s **Trakt listing/update time**, not the theatrical release date. **Reviewed older than this** leaves that title on the list and hides the rows below it. **Show reviewed** dims those older rows instead. **Caught up as of now** also reviews the newest title.
 
-You can **Clear marker** from Latest, or from Preferences after changing match filters. **Reviewed older than this** updates the Latest nav badge. Marking the last title still in that pile clears the badge.
+You can **Clear marker** from Latest, or from Preferences after changing match filters. **Reviewed older than this** updates the Latest nav badge. The title you clicked stays in the count.
 
 ## Edited titles stay reviewed
 
-Latest is Trakt’s “recently changed” feed, so any metadata edit (poster, cast, release date) gives a title a new time and lifts it above your marker. When you set the marker (or **Caught up as of now**), the app also remembers every title at or below it. Those titles stay hidden (or dimmed with **Show reviewed**) after a later Trakt edit. **Clear marker** forgets them, so everything can show again.
+Latest is Trakt’s “recently changed” feed, so any metadata edit (poster, cast, release date) gives a title a new time and lifts it above your marker. When you set the marker, the app remembers every title older than it. **Caught up as of now** also remembers the newest title. Those titles stay hidden (or dimmed with **Show reviewed**) after a later Trakt edit. **Clear marker** forgets them, so everything can show again.
 
 ## When you change genres / keywords
 

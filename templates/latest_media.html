@@ -87,11 +87,11 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
       <span class="pill on" title="Including titles you hid with Hide recommendation">Showing not interested</span>
     {% endif %}
     {% if show_reviewed %}
-      <a class="pill" href="?{{ qs(page_n=1, sr_v=0) }}" title="Hide titles at or older than the review marker">Hide reviewed</a>
-      <span class="pill on" title="Showing titles at or older than the review marker">Showing reviewed</span>
+      <a class="pill" href="?{{ qs(page_n=1, sr_v=0) }}" title="Hide titles older than the review marker">Hide reviewed</a>
+      <span class="pill on" title="Showing titles older than the review marker">Showing reviewed</span>
     {% else %}
-      <a class="pill" href="?{{ qs(page_n=1, sr_v=1) }}" title="Show titles at or older than the review marker">Show reviewed</a>
-      <span class="pill on" title="Hiding titles at or older than the review marker">Hiding reviewed</span>
+      <a class="pill" href="?{{ qs(page_n=1, sr_v=1) }}" title="Show titles older than the review marker">Show reviewed</a>
+      <span class="pill on" title="Hiding titles older than the review marker">Hiding reviewed</span>
     {% endif %}
   </div>
   <div class="actions">
@@ -166,7 +166,8 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
 
 {% if marker %}
   <p class="meta">Reviewed up to: <strong>{{ marker.title }}</strong>
-    ({{ marker.trakt_listed_at }}) — items at/older than this, and titles you already passed that Trakt later edited, are {% if show_reviewed %}dimmed{% else %}hidden{% endif %}.
+    ({{ marker.trakt_listed_at }}) — items {% if marker.include_self %}at or {% endif %}older than this, and titles you already passed that Trakt later edited, are {% if show_reviewed %}dimmed{% else %}hidden{% endif %}.
+    {% if not marker.include_self %}This title stays.{% endif %}
     <button class="btn btn-small" type="button" data-action="review-marker-clear" data-media-type="{{ media_type }}" data-trakt-id="0">Clear marker</button>
   </p>
 {% else %}
@@ -209,7 +210,7 @@ page={{ page_n if page_n is not none else page }}&per_page={{ per if per is not 
           <div class="meta">No description loaded yet — open the title for details.</div>
         {% endif %}
         <div class="tags">
-          {% if row.is_marker %}<span class="tag">Marker — dimmed from here down</span>{% endif %}
+          {% if row.is_marker %}<span class="tag">Marker{% if row.older_than_marker %} — dimmed from here down{% else %} — older titles are reviewed{% endif %}</span>{% endif %}
           {% if row.match.matched %}<span class="tag match">Preference match</span>{% endif %}
           {% if row.on_watchlist %}<span class="tag watchlist">Watchlist</span>{% endif %}
           {% for name in row.list_names %}<span class="tag list">{{ name }}</span>{% endfor %}

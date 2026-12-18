@@ -89,13 +89,13 @@ def test_latest_marker_excludes_reviewed_from_y(app, user):
         ))
         db.session.commit()
         row = catalog_nav_badges(_user(user))['latest_movies']
-        assert row['remaining'] == 1
-        assert row['matches'] == 1
-        assert row['label'] == '1/1'
+        assert row['remaining'] == 2
+        assert row['matches'] == 2
+        assert row['label'] == '2/2'
 
 
 def test_latest_marker_same_timestamp_counts_only_rows_above(app, user):
-    """Badge uses the marker timestamp cutoff, then drops same-second rows under it."""
+    """Badge keeps the marker title and drops same-second rows under it."""
     with app.app_context():
         invalidate_catalog_badges()
         _set_genres(user, ['Drama'])
@@ -111,7 +111,7 @@ def test_latest_marker_same_timestamp_counts_only_rows_above(app, user):
         ))
         db.session.commit()
         row = catalog_nav_badges(_user(user))['latest_movies']
-        assert row['remaining'] == 2
+        assert row['remaining'] == 3
         assert row['matches'] == 2
 
 
@@ -349,8 +349,8 @@ def test_recs_not_interested_stays_out_of_the_badge_while_cached(app, user):
         assert row['remaining'] == 1
 
 
-def test_latest_marker_on_the_only_title_hides_the_badge(app, user):
-    """Reviewed older than this on the last remaining title clears the badge."""
+def test_latest_marker_on_the_only_title_keeps_the_badge(app, user):
+    """Reviewed older than this on the last title leaves that title in the badge."""
     with app.app_context():
         invalidate_catalog_badges()
         _set_genres(user, ['Drama'])
@@ -360,12 +360,13 @@ def test_latest_marker_on_the_only_title_hides_the_badge(app, user):
         db.session.commit()
         db.session.add(ReviewMarker(
             user_id=user, media_type='movie', trakt_id=41,
-            trakt_listed_at=now, title='Only One',
+            trakt_listed_at=now, title='Only One', include_self=False,
         ))
         from services.dismissed_titles import record_reviewed_through
         record_reviewed_through(user, 'movie', media)
         db.session.commit()
-        assert catalog_nav_badges(_user(user))['latest_movies'] is None
+        row = catalog_nav_badges(_user(user))['latest_movies']
+        assert row['label'] == '1/1'
 
 
 def test_recs_empty_cache_omits_badge(app, user):
